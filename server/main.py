@@ -167,6 +167,15 @@ app.add_middleware(
     ],
 )
 
+@app.get("/health")
+async def health():
+    """Liveness probe. Exempt from the auth gate (see _AUTH_EXEMPT_PREFIXES),
+    which already assumed this existed — it did not until 2026-09-08, so
+    anything probing it got a 404 and could not tell SIGMA apart from a dead
+    port."""
+    return {"status": "ok", "service": "sigma"}
+
+
 app.include_router(volumes_router)
 app.include_router(segmentations_router)
 app.include_router(ai_router)
