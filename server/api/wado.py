@@ -15,7 +15,8 @@ import uuid
 from pathlib import Path
 
 import pydicom
-from fastapi import APIRouter, HTTPException
+from server import atna
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from server.api.volumes import _metadata_registry, _path_registry
@@ -66,8 +67,15 @@ def _multipart_generator(file_paths: list[str], boundary: str):
 
 
 @router.get("/studies/{study_uid}/series/{series_uid}")
-async def retrieve_series(study_uid: str, series_uid: str):
+async def retrieve_series(request: Request, study_uid: str, series_uid: str):
     """WADO-RS RetrieveSeries: return all instances as multipart/related."""
+    # This endpoint streams raw application/dicom with every patient identifier
+    # intact — the single highest-value access in SIGMA to record.
+    atna.emit(
+        atna.EVENT_INSTANCES_ACCESSED, atna.ACTION_READ,
+        [atna.participant_from_request(request)],
+        [{"id": study_uid, "id_type": atna.ID_TYPE_STUDY, "type_code": "2", "type_code_role": "3"}],
+    )
     files = _resolve_series_files(study_uid, series_uid)
     if not files:
         raise HTTPException(status_code=404, detail="Series not found")
