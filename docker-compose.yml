@@ -5,6 +5,7 @@ services:
     build:
       context: ../SigmaServer
       dockerfile: Dockerfile
+    container_name: sigmaserver
     ports:
       # Loopback only: the AI server accepts full NIfTI volumes.
       - "127.0.0.1:8050:8050"
@@ -15,6 +16,14 @@ services:
       # Mount model weights from the host. Each model lives at:
       #   ../SigmaServer/models/<model-id>/<weights-file>
       - ../SigmaServer/models:/app/models:ro
+    # Also on ewocs5's network: the loopback-only publish above is unreachable
+    # from other containers (a container-to-host connection arrives on the
+    # bridge interface, not lo, so a 127.0.0.1-only bind refuses it — true even
+    # for a host-native process, verified empirically). flowsigma-backend
+    # reaches this service by container name instead; see server/src/routes/sigma.js.
+    networks:
+      - default
+      - ewocs5
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8050/health')"]
@@ -28,6 +37,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.server
+    container_name: sigma-server
     ports:
       # Loopback only. This server hands out complete DICOM studies via
       # /api/v1/wado-rs; it must not be reachable from the network.
@@ -58,6 +68,10 @@ services:
       # picker walks server-side now, so without this it could list the whole
       # container filesystem.
       BROWSE_ROOT: ${DATA_DIR:-${HOME}/Desktop}
+    # Also on ewocs5's network — see the comment on sigmaserver above.
+    networks:
+      - default
+      - ewocs5
     depends_on:
       sigmaserver:
         condition: service_healthy
@@ -77,3 +91,9 @@ services:
 networks:
   default:
     name: sigma-net
+  # ewocs5's compose network, joined by sigmaserver and sigma-server above so
+  # flowsigma-backend can reach them by container name. Must already exist —
+  # bring up ewocs5's stack first (or `podman network create ewocs5_flowsigma-network`).
+  ewocs5:
+    name: ewocs5_flowsigma-network
+    external: true
