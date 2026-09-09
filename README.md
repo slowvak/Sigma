@@ -50,8 +50,13 @@ The fastest way to run ΣIGMA with AI inference is with Docker Compose. Both the
 git clone https://github.com/slowvak/SIGMA.git
 git clone https://github.com/slowvak/SigmaServer.git
 
-# From the Sigma directory, point DATA_DIR at your image folder and start
+# From the Sigma directory, seed your local config (git-ignored — the UI
+# writes to it, so it must exist as a real file before the container mounts
+# it, or Docker/Podman will create an empty directory in its place instead)
 cd SIGMA
+cp config.default.json config.json
+
+# Point DATA_DIR at your image folder and start
 DATA_DIR=/path/to/your/images docker compose up --build
 ```
 
