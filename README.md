@@ -45,6 +45,11 @@ The fastest way to run ΣIGMA with AI inference is with Docker Compose. Both the
 
 **Prerequisites:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine + Compose v2)
 
+ΣIGMA is dual-hosted: the standalone repos below, and
+`gitlab.com/flowsigma/{sigma,sigmaserver}.git`, which is what the
+`ewocs-platform` umbrella tracks as submodules. Clone from GitLab if you are
+working on the platform, from GitHub if you are running ΣIGMA on its own.
+
 ```bash
 # Clone both repos side-by-side (they must share the same parent directory)
 git clone https://github.com/slowvak/SIGMA.git
