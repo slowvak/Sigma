@@ -85,6 +85,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.client
+    # Named explicitly, like the two services above. Left to podman-compose,
+    # the name is derived from the project — and the project is this directory,
+    # "Sigma", which podman-compose lowercases in some code paths and not in
+    # others: it creates Sigma_client_1, then fails to start it with
+    # 'no container with name or ID "sigma_client_1" found'.
+    container_name: sigma-client
     ports:
       - "127.0.0.1:5275:80"
     depends_on:
