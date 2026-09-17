@@ -48,7 +48,10 @@ services:
       # config.source_directory and the server then opens it directly, so a
       # container-only /data path can't satisfy a host path like
       # /Users/you/Desktop/DICOM. Same convention as the ewocs5 backend mounts.
-      - ${DATA_DIR:-${HOME}/Desktop}:${DATA_DIR:-${HOME}/Desktop}
+      # :z so a confined container can read it on SELinux hosts. Note this
+      # relabels DATA_DIR recursively — point it at the DICOM directory, not
+      # at a whole home directory or a network share.
+      - ${DATA_DIR:-${HOME}/Desktop}:${DATA_DIR:-${HOME}/Desktop}:z
       # config.json must live outside the image: the UI writes source_directory
       # through PUT /api/v1/config, and baked into the image that choice is lost
       # on every restart (and a stale build-time path wins until the next
