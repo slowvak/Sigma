@@ -5,6 +5,10 @@ services:
     build:
       context: ../SigmaServer
       dockerfile: Dockerfile
+      args:
+        # cpu unless start.sh detects an actual GPU on the host — see the
+        # torch comment in SigmaServer/pyproject.toml.
+        TORCH_VARIANT: ${TORCH_VARIANT:-cpu}
     container_name: sigmaserver
     ports:
       # Loopback only: the AI server accepts full NIfTI volumes.
