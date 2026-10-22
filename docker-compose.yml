@@ -112,7 +112,12 @@ services:
     # 'no container with name or ID "sigma_client_1" found'.
     container_name: sigma-client
     ports:
-      - "127.0.0.1:5275:80"
+      - "127.0.0.1:5275:8443"   # HTTPS, TLS 1.3 (nginx.conf)
+    volumes:
+      # nginx's master runs as root, which rootless podman maps to the key's
+      # owner, so the owner-only key can be bind-mounted as is.
+      - ../pki/flowsigma-gateway.crt:/etc/nginx/tls/gateway.crt:ro,z
+      - ../pki/flowsigma-gateway.key:/etc/nginx/tls/gateway.key:ro,z
     depends_on:
       - sigma-server
     restart: unless-stopped

@@ -149,7 +149,7 @@ app.add_middleware(
     allow_origins=[
         o.strip() for o in os.getenv(
             "SIGMA_CORS_ORIGINS",
-            "http://localhost:5275,http://localhost:5173",
+            "https://localhost:5275,https://localhost:5173",
         ).split(",") if o.strip()
     ],
     allow_credentials=True,
