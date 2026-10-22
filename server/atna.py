@@ -11,12 +11,14 @@ other services spool to PostgreSQL and survive an outage; SIGMA does not. If tha
 matters more than the missing dependency, the alternative is the shared spool —
 SIGMA now ships only alongside ewocs5, so the dependency is available.
 
-Configuration (all optional; disabled unless ATNA_ENABLED=true):
+Configuration (disabled unless ATNA_ENABLED=true). docker-compose.yml sets
+these; the code defaults below (TCP 5052, no TLS) only suit bring-up, and the
+repository has TCP off since 2026-10-22:
     ATNA_ENABLED=true
-    ATNA_ARR_HOST=127.0.0.1
-    ATNA_ARR_PORT=5052
-    ATNA_ARR_TLS=false          # true once client certificates exist
-    ATNA_CLIENT_CERT / ATNA_CLIENT_KEY / ATNA_CA_CERT
+    ATNA_ARR_HOST=host.containers.internal
+    ATNA_ARR_PORT=5051
+    ATNA_ARR_TLS=true
+    ATNA_CLIENT_CERT / ATNA_CLIENT_KEY / ATNA_CA_CERT   # pki/sigma-imaging.*
 """
 
 import logging

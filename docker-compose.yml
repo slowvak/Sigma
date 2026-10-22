@@ -61,7 +61,21 @@ services:
       # on every restart (and a stale build-time path wins until the next
       # rebuild). The entrypoint's ai.server patch lands in this file too.
       - ./config.json:/app/config.json:z
+      # Internal PKI for the audit link, as the ewocs5 backend mounts it.
+      # Read-only; ../scripts/make-internal-ca.sh creates it and pki/ is gitignored.
+      - ../pki:/app/pki:ro,z
     environment:
+      # ATNA audit records (server/atna.py). Unset until 2026-10-22, so SIGMA
+      # emitted nothing: atna.py is off unless ATNA_ENABLED=true, and its
+      # fallback target, TCP 5052, is no longer open. TLS 5051 with full
+      # verification — atna-core's certificate names host.containers.internal.
+      ATNA_ENABLED: ${ATNA_ENABLED:-true}
+      ATNA_ARR_HOST: ${ATNA_ARR_HOST:-host.containers.internal}
+      ATNA_ARR_PORT: ${ATNA_ARR_PORT:-5051}
+      ATNA_ARR_TLS: ${ATNA_ARR_TLS:-true}
+      ATNA_CLIENT_CERT: /app/pki/sigma-imaging.crt
+      ATNA_CLIENT_KEY: /app/pki/sigma-imaging.key
+      ATNA_CA_CERT: /app/pki/ca.crt
       # Tells the entrypoint to point config.json at the AI container
       AI_SERVER_URL: "http://sigmaserver:8050"
       SIGMASERVER_API_KEY: ${SIGMASERVER_API_KEY}
