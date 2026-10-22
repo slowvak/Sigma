@@ -28,6 +28,17 @@ HANDOFF_TYP = "sigma-handoff"
 # never be set where real patient data is reachable; main.py logs loudly if it is.
 AUTH_DISABLED = os.getenv("SIGMA_AUTH_DISABLED", "").lower() in ("1", "true", "yes")
 
+# Same gate as the ewocs5 backend (server.js): published defaults are tolerated
+# in demo and refused in production. Until 2026-10-22 SIGMA failed closed only on
+# an EMPTY secret, so the published default signed handoff tokens on any install
+# (N-20). start.sh mirrors FLOWSIGMA_DEPLOYMENT from ewocs5/.env.
+if os.getenv("FLOWSIGMA_DEPLOYMENT", "demo").lower() == "production":
+    if "change-in-production" in JWT_SECRET:
+        raise SystemExit("SIGMA: JWT_SECRET is a published default and "
+                         "FLOWSIGMA_DEPLOYMENT=production forbids it. Generate one: openssl rand -base64 32")
+    if AUTH_DISABLED:
+        raise SystemExit("SIGMA: SIGMA_AUTH_DISABLED is set and FLOWSIGMA_DEPLOYMENT=production forbids it.")
+
 
 def _b64url_decode(segment: str) -> bytes:
     padding = "=" * (-len(segment) % 4)

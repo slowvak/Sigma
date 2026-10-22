@@ -82,6 +82,8 @@ services:
       # Verifies the ewocs5 handoff token before serving any study. start.sh
       # mirrors this from ewocs5/.env so the two cannot drift apart.
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (start.sh mirrors it from ewocs5/.env)}
+      # demo | production. production refuses a published JWT_SECRET (server/auth.py).
+      FLOWSIGMA_DEPLOYMENT: ${FLOWSIGMA_DEPLOYMENT:-demo}
       # Inside a container uvicorn must bind all interfaces or the port mapping
       # above cannot reach it. Exposure is constrained by that mapping, not here.
       SIGMA_BIND_HOST: "0.0.0.0"
