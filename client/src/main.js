@@ -804,6 +804,17 @@ async function openVolume(volume, { detailPanel, sidebar, toolPanel }) {
               const segData = new Uint8Array(await segRes.arrayBuffer());
               state.segVolume = segData;
               state.segDims = [...dims];
+              // Names/colours from the companion's sidecar JSON (X_seg.json), unless the
+              // user already saved their own for this volume.
+              for (const lb of (Array.isArray(seg.labels) ? seg.labels : [])) {
+                const v = Number(lb.value);
+                if (!v || state.labels.has(v)) continue;
+                const hex = typeof lb.color === 'string' ? lb.color.match(/^#?([0-9a-f]{6})$/i) : null;
+                const color = hex
+                  ? { r: parseInt(hex[1].slice(0, 2), 16), g: parseInt(hex[1].slice(2, 4), 16), b: parseInt(hex[1].slice(4, 6), 16) }
+                  : (lb.color && typeof lb.color === 'object' ? lb.color : { r: 200, g: 200, b: 200 });
+                state.labels.set(v, { name: lb.name || `Label ${v}`, value: v, color, isVisible: true });
+              }
               // Auto-detect labels from seg, merging with any already loaded from cache.
               const { buildColorLUT } = await import('./viewer/overlayBlender.js');
               const DEFAULT_COLORS = [
