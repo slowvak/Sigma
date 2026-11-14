@@ -44,3 +44,5 @@ A web-based medical image viewer and segmentation editor for researchers and rad
 | DICOM-SEG output | highdicom | pydicom raw | highdicom handles DICOM-SEG standard compliance correctly; doing it manually with pydicom is error-prone |
 | Package manager | uv | pip, poetry, pdm | Project requirement |
 <!-- GSD:stack-end -->
+
+@~/repos/claude-config/roles/gitnexus.md
