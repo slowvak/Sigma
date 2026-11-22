@@ -6,7 +6,14 @@ WORKDIR /app
 
 # Install deps (cached layer — only invalidated when lockfile changes)
 COPY server/pyproject.toml server/uv.lock server/
-RUN cd server && uv sync --no-dev --frozen
+# EXTRA_CA_PEM: a TLS-inspecting proxy's root (Zscaler re-signs pytorch.org).
+# Trusted for the dependency download only, never written to the image.
+ARG EXTRA_CA_PEM=""
+RUN if [ -n "$EXTRA_CA_PEM" ]; then \
+        { cat /etc/ssl/certs/ca-certificates.crt; printf '%s\n' "$EXTRA_CA_PEM"; } > /tmp/build-ca.pem; \
+        export SSL_CERT_FILE=/tmp/build-ca.pem; \
+    fi; \
+    cd server && uv sync --no-dev --frozen; rc=$?; rm -f /tmp/build-ca.pem; exit $rc
 
 # Copy application code
 COPY server/ server/

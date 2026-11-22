@@ -9,6 +9,7 @@ services:
         # cpu unless start.sh detects an actual GPU on the host — see the
         # torch comment in SigmaServer/pyproject.toml.
         TORCH_VARIANT: ${TORCH_VARIANT:-cpu}
+        EXTRA_CA_PEM: ${EXTRA_CA_PEM:-}
     container_name: sigmaserver
     ports:
       # Loopback only: the AI server accepts full NIfTI volumes.
@@ -41,6 +42,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.server
+      args:
+        EXTRA_CA_PEM: ${EXTRA_CA_PEM:-}
     container_name: sigma-server
     ports:
       # Loopback only. This server hands out complete DICOM studies via
