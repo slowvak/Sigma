@@ -423,7 +423,9 @@ async function initTaskMode(taskParams) {
               window.location.href = taskParams.returnUrl;
             }, 1500);
           } else {
-            bar.innerHTML = '<div class="task-prompt" style="color:#6fcf97;">Task completed successfully. You may close this window.</div>';
+            bar.innerHTML = '<div class="task-prompt" style="color:#6fcf97;">Task completed.</div>';
+            // The worklist opens the viewer with window.open, so the browser lets it close itself.
+            window.close();
           }
         }
       } catch (err) {
