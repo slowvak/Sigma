@@ -59,9 +59,9 @@ services:
       # relabels DATA_DIR recursively — point it at the DICOM directory, not
       # at a whole home directory or a network share.
       - ${DATA_DIR:-${HOME}/Desktop}:${DATA_DIR:-${HOME}/Desktop}:z
-      # EWOCS shared storage (SHARED_STORAGE, ewocs5/.env), at its host path like
+      # EWOCS work folder (WORK_DIR, ewocs5/.env), at its host path like
       # the backend and FlowBots: a review task opens images workflows put there.
-      - ${SHARED_STORAGE:?set SHARED_STORAGE in ewocs5/.env}:${SHARED_STORAGE}:z
+      - ${WORK_DIR:?set WORK_DIR in ewocs5/.env}:${WORK_DIR}:z
       # config.json must live outside the image: the UI writes source_directory
       # through PUT /api/v1/config, and baked into the image that choice is lost
       # on every restart (and a stale build-time path wins until the next
@@ -101,8 +101,8 @@ services:
       # (server/api/task.py refuses private hosts unless listed here).
       SIGMA_CALLBACK_HOSTS: ${SIGMA_CALLBACK_HOSTS:-flowsigma-backend}
       # Folders task mode may open by path (server/api/task.py refuses every load
-      # when this is unset): the data folder and EWOCS shared storage.
-      SIGMA_DATA_ROOTS: ${DATA_DIR:-${HOME}/Desktop}:${SHARED_STORAGE}
+      # when this is unset): the data folder and the EWOCS work folder.
+      SIGMA_DATA_ROOTS: ${DATA_DIR:-${HOME}/Desktop}:${WORK_DIR}
     # Also on ewocs5's network — see the comment on sigmaserver above.
     networks:
       - default
