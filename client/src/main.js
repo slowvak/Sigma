@@ -882,7 +882,10 @@ function _setupToolPanel(toolPanel, state, metadata, sidebar, detailPanel) {
     modal.querySelector('#back-discard').addEventListener('click', () => { closePrompt(); _navigateBack(); });
     modal.querySelector('#back-save').addEventListener('click', () => { closePrompt(); showSaveModal(_navigateBack); });
   });
-  toolPanel.appendChild(backBtn);
+  // A task window is pinned to its volume(s): browsing away or a generic linked
+  // window (no volume, so the volume browser) would leave the task.
+  const inTask = !!getTaskParams();
+  if (!inTask) toolPanel.appendChild(backBtn);
 
   // W/L presets (compact)
   const presetBar = createPresetBar(state);
@@ -971,7 +974,7 @@ function _setupToolPanel(toolPanel, state, metadata, sidebar, detailPanel) {
   const maskRow = document.createElement('div');
   maskRow.style.cssText = 'display:flex;gap:4px;';
   maskRow.appendChild(loadMaskBtn);
-  maskRow.appendChild(linkOpenBtn);
+  if (!inTask) maskRow.appendChild(linkOpenBtn);
 
   // Button visibility helpers — maskRow must be declared above this point.
   const _showSaveBtn = () => { saveBtn.style.display = ''; maskRow.style.display = 'none'; };
