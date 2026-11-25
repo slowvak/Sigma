@@ -755,7 +755,7 @@ input[type="number"] {
   outline: none;
 }
 
-.task-submit-btn {
+.task-submit-btn, .task-link-btn {
   padding: 6px 16px;
   background: #4a9eff;
   color: #fff;
@@ -764,6 +764,10 @@ input[type="number"] {
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
+}
+
+.task-link-btn {
+  background: #3a3a3a;
 }
 
 .task-submit-btn:hover {

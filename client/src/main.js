@@ -2,7 +2,7 @@
 import './styles.css';
 // Must run before any module issues a fetch: installs the Authorization wrapper
 // and clears the handoff token out of the URL fragment.
-import { initAuth } from './auth.js';
+import { initAuth, getToken } from './auth.js';
 initAuth();
 import { showSplashIfNeeded } from './ui/splashScreen.js';
 import { createAppShell } from './ui/appShell.js';
@@ -397,6 +397,17 @@ async function initTaskMode(taskParams) {
     _setupToolPanel(toolPanel, state, metadata, dummySidebar, detailPanel);
     toolPanel.style.display = 'flex';
 
+    // volume2 opens in a linked window; both join one sync group (crosshair).
+    const syncId = taskParams.sync || (taskParams.volume2 ? crypto.randomUUID() : null);
+    if (syncId) {
+      currentVolume = metadata;
+      _attachSyncBridge(syncId, { detailPanel, sidebar: dummySidebar, toolPanel });
+    }
+    // The linked window only views; the task is submitted from the main one.
+    if (taskParams.mode === 'view') return;
+
+    let linkedWindow = null;
+
     // Build task bar (prompt + QC controls + submit button)
     const onComplete = async () => {
       const submitBtn = document.querySelector('.task-submit-btn');
@@ -425,6 +436,7 @@ async function initTaskMode(taskParams) {
           } else {
             bar.innerHTML = '<div class="task-prompt" style="color:#6fcf97;">Task completed.</div>';
             // The worklist opens the viewer with window.open, so the browser lets it close itself.
+            if (linkedWindow) linkedWindow.close();
             window.close();
           }
         }
@@ -438,7 +450,21 @@ async function initTaskMode(taskParams) {
       }
     };
 
-    buildTaskUI(taskParams, detailPanel, onComplete);
+    const taskBar = buildTaskUI(taskParams, detailPanel, onComplete);
+
+    // A button, not an automatic open: a popup opened without a click is blocked.
+    if (taskParams.volume2) {
+      const linkBtn = document.createElement('button');
+      linkBtn.className = 'task-link-btn';
+      linkBtn.textContent = `⛓ Open ${taskParams.volume2.split('/').pop()}`;
+      linkBtn.title = 'Open the second series in a linked window (synced crosshair)';
+      linkBtn.addEventListener('click', () => {
+        if (linkedWindow && !linkedWindow.closed) { linkedWindow.focus(); return; }
+        const q = new URLSearchParams({ volume: taskParams.volume2, mode: 'view', sync: syncId });
+        linkedWindow = window.open(`/?${q}#token=${encodeURIComponent(getToken())}`, '_blank');
+      });
+      taskBar.insertBefore(linkBtn, taskBar.querySelector('.task-submit-btn'));
+    }
 
     // Auto-run AI model if specified
     if (taskParams.aiModel) {

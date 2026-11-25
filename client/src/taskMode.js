@@ -12,7 +12,10 @@
  *   output    - filesystem path to write result mask (optional)
  *   callback  - URL to POST result when task is completed (optional)
  *   prompt    - instruction text shown to the user (optional)
- *   mode      - "edit" | "qc" | "edit+qc" (default: "edit")
+ *   mode      - "edit" | "qc" | "edit+qc" | "view" (default: "edit"); "view" has
+ *               no task bar: it is the linked window opened for volume2
+ *   volume2   - second NIfTI volume, opened in a linked window (optional)
+ *   sync      - sync group this window joins (set on the linked window)
  *   task_id   - external task ID passed back in callback (optional)
  *   ai_model  - auto-run this AI model after loading (optional)
  */
@@ -24,6 +27,8 @@ export function getTaskParams() {
 
   return {
     volume,
+    volume2: params.get('volume2'),
+    sync: params.get('sync'),
     mask: params.get('mask'),
     masksFolder: params.get('masks_folder'),
     output: params.get('output') || params.get('segmentation'),
