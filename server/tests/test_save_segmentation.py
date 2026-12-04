@@ -50,6 +50,7 @@ def _setup_app_state(vol_meta, path_entry, fmt, affine=None):
     return {
         "server.main._catalog": [vol_meta],
         "server.main._segmentation_catalog": {vol_meta.id: []},
+        "server.api.volumes._metadata_registry": {vol_meta.id: vol_meta},
         "server.api.volumes._volume_cache": {vol_meta.id: (data, metadata)},
         "server.api.volumes._path_registry": {vol_meta.id: (path_entry, fmt)},
     }
@@ -69,6 +70,7 @@ def test_format_selection_nifti(tmp_path):
         "_catalog": patches["server.main._catalog"],
         "_segmentation_catalog": patches["server.main._segmentation_catalog"],
     }), patch.dict("server.api.volumes.__dict__", {
+        "_metadata_registry": patches["server.api.volumes._metadata_registry"],
         "_volume_cache": patches["server.api.volumes._volume_cache"],
         "_path_registry": patches["server.api.volumes._path_registry"],
     }), patch("server.api.segmentations.manager") as mock_manager:
@@ -103,6 +105,7 @@ def test_format_selection_dicom():
         "_catalog": patches["server.main._catalog"],
         "_segmentation_catalog": patches["server.main._segmentation_catalog"],
     }), patch.dict("server.api.volumes.__dict__", {
+        "_metadata_registry": patches["server.api.volumes._metadata_registry"],
         "_volume_cache": patches["server.api.volumes._volume_cache"],
         "_path_registry": patches["server.api.volumes._path_registry"],
     }), patch("server.api.segmentations.build_dicom_seg", return_value=(mock_dataset, [(1, "Label1")])) as mock_build, \
@@ -144,6 +147,7 @@ def test_nifti_save_produces_file(tmp_path):
         "_catalog": patches["server.main._catalog"],
         "_segmentation_catalog": patches["server.main._segmentation_catalog"],
     }), patch.dict("server.api.volumes.__dict__", {
+        "_metadata_registry": patches["server.api.volumes._metadata_registry"],
         "_volume_cache": patches["server.api.volumes._volume_cache"],
         "_path_registry": patches["server.api.volumes._path_registry"],
     }), patch("server.api.segmentations.manager") as mock_manager:
@@ -182,6 +186,7 @@ def test_suppress_list_called_for_dicom():
         "_segmentation_catalog": patches["server.main._segmentation_catalog"],
         "suppress_list": mock_suppress,
     }), patch.dict("server.api.volumes.__dict__", {
+        "_metadata_registry": patches["server.api.volumes._metadata_registry"],
         "_volume_cache": patches["server.api.volumes._volume_cache"],
         "_path_registry": patches["server.api.volumes._path_registry"],
     }), patch("server.api.segmentations.build_dicom_seg", return_value=(mock_dataset, [(1, "Label1")])), \
