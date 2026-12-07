@@ -31,7 +31,7 @@ DEFAULT_CONFIG = {
         "models": []
     },
     "dicom": {
-        "orthanc_url": "http://localhost:8042",
+        "orthanc_url": os.getenv("SIGMA_ORTHANC_URL", "http://localhost:8042"),
         "username": "",
         "password": ""
     },

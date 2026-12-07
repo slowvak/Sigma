@@ -25,6 +25,7 @@ if _project_root not in sys.path:
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from server import auth as auth_module
 from fastapi.middleware.cors import CORSMiddleware
@@ -303,6 +304,35 @@ def _find_series_dir_by_filename(filename: str):
             if p.is_file():
                 return p.parent
     return None
+
+
+class RetrieveRequest(BaseModel):
+    study_ids: list[str] = Field(min_length=1, max_length=50)   # Orthanc study ids
+
+
+@app.post("/api/v1/orthanc/retrieve", response_model=list[VolumeMetadata])
+async def retrieve_studies(request: Request, body: RetrieveRequest):
+    """Download Orthanc studies and add their series to the volume list (once each).
+
+    Lives here, not in api/orthanc.py, because it shares the catalog with the folder scan
+    and uploads; this file runs as __main__ in the container, so importing it from the
+    router would create a second catalog.
+    """
+    import asyncio
+    from server.api.orthanc import download_study
+    from server.api.volumes import _metadata_registry
+    loop = asyncio.get_running_loop()
+    ids: list[str] = []
+    for study_id in body.study_ids:
+        folder = await loop.run_in_executor(None, download_study, request, study_id)
+        entries = await loop.run_in_executor(None, _discover_all, [str(folder)])
+        study_ids = [hashlib.md5(e["path"].encode()).hexdigest()[:12] for e in entries]
+        ids.extend(study_ids)
+        fresh = [e for e, i in zip(entries, study_ids) if i not in _metadata_registry]
+        if fresh:
+            cat, _, _ = _register_entries(fresh)
+            _catalog.extend(cat)
+    return [m for m in _catalog if m.id in set(ids)]
 
 
 @app.post("/api/v1/volumes/upload", response_model=list[VolumeMetadata])

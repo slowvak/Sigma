@@ -19,6 +19,7 @@ import { refineContourAxial, fillHolesOnSlice } from './viewer/contourRefiner.js
 import { loadAppConfig, appConfig } from './configStore.js';
 import { openPreferencesModal } from './ui/preferencesModal.js';
 import { openHelpModal } from './ui/helpModal.js';
+import { openDicomQrModal } from './ui/dicomQrModal.js';
 import { showFolderPickerModal, createFolderBrowser } from './ui/folderPickerModal.js';
 import { getTaskParams, loadVolumeByPath, loadMaskByPath, loadMaskFolderByPath, loadMasksByFolder, completeTask, buildTaskUI } from './taskMode.js';
 import { SyncBridge } from './multivolume/SyncBridge.js';
@@ -185,7 +186,7 @@ async function init() {
     // If skipped, continue to show empty volume list
   }
 
-  const { listContainer, detailPanel, sidebar, toolPanel, prefsButton, openFolderBtn, helpButton, viewSelect } = createAppShell();
+  const { listContainer, detailPanel, sidebar, toolPanel, prefsButton, openFolderBtn, helpButton, viewSelect, dicomQrBtn } = createAppShell();
 
   for (const v of VIEW_OPTIONS) viewSelect.add(new Option(v, v));
   viewSelect.value = viewMode;
@@ -216,6 +217,11 @@ async function init() {
       }
     });
   }
+
+  dicomQrBtn.addEventListener('click', () => openDicomQrModal({
+    // Retrieved series join the catalog server-side; redraw the list so they appear.
+    onRetrieved: async () => renderVolumeList(await fetchVolumes(), listContainer, selectHandler),
+  }));
 
   if (prefsButton) {
     prefsButton.addEventListener('click', openPreferencesModal);

@@ -95,3 +95,23 @@ export async function fetchOrthancSeries(orthancStudyId) {
 export async function loadOrthancSeries(orthancSeriesId) {
   return _json(await fetch(`${API_BASE}/orthanc/series/${orthancSeriesId}/load`, { method: 'POST' }), 'Orthanc series load');
 }
+
+/** Study-level query of the DICOM server. At least one field must be non-empty. */
+export async function queryOrthanc({ patientName = '', patientId = '', accession = '' }) {
+  const response = await fetch(`${API_BASE}/orthanc/query`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ patient_name: patientName, patient_id: patientId, accession }),
+  });
+  return _json(response, 'DICOM query');
+}
+
+/** Download the given Orthanc studies and add their series to the volume list. */
+export async function retrieveStudies(studyIds) {
+  const response = await fetch(`${API_BASE}/orthanc/retrieve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ study_ids: studyIds }),
+  });
+  return _json(response, 'DICOM retrieve');
+}

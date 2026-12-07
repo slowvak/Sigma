@@ -6,6 +6,9 @@ all sit server-side. Endpoints:
 - GET  /api/v1/orthanc/patients/{patient_id}/studies   studies for a patient
 - GET  /api/v1/orthanc/studies/{orthanc_id}/series     series in a study
 - POST /api/v1/orthanc/series/{orthanc_id}/load        download, register as a volume
+- POST /api/v1/orthanc/query                           find studies by patient name / MRN / accession
+(Retrieving whole studies into the volume list is POST /api/v1/orthanc/retrieve in main.py,
+which owns the catalog; it calls download_study() below.)
 Orthanc errors surface as 502; there is no fallback.
 """
 
@@ -20,6 +23,7 @@ from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
 
 from server import atna
 from server.api.config import DEFAULT_CONFIG, get_config_data
@@ -46,6 +50,66 @@ def _orthanc(method: str, path: str, **kw):
             return r
     except httpx.HTTPError as e:
         raise HTTPException(status_code=502, detail=f"Orthanc request {method} {path} failed: {e}")
+
+
+class StudyQuery(BaseModel):
+    patient_name: str = Field("", max_length=64)
+    patient_id: str = Field("", max_length=64)   # MRN
+    accession: str = Field("", max_length=64)
+
+
+@router.post("/query")
+def query_studies(request: Request, body: StudyQuery) -> list[dict]:
+    """Study-level C-FIND equivalent. Name matches anywhere in the name; MRN and accession
+    match as typed (the user may add * wildcards)."""
+    q = {}
+    if body.patient_name.strip():
+        q["PatientName"] = f"*{body.patient_name.strip()}*"
+    if body.patient_id.strip():
+        q["PatientID"] = body.patient_id.strip()
+    if body.accession.strip():
+        q["AccessionNumber"] = body.accession.strip()
+    if not q:
+        raise HTTPException(status_code=422, detail="Enter a patient name, MRN or accession number")
+    atna.emit(
+        atna.EVENT_QUERY, atna.ACTION_EXECUTE,
+        [atna.participant_from_request(request)],
+        [{"id": "orthanc-query:" + ",".join(sorted(q)), "id_type": atna.ID_TYPE_PATIENT,
+          "type_code": "2", "type_code_role": "3"}],
+    )
+    rows = _orthanc("POST", "/tools/find", json={
+        "Level": "Study", "Query": q, "Expand": True, "Limit": 200}).json()
+    studies = [{
+        "orthanc_id": s["ID"],
+        "study_uid": s["MainDicomTags"].get("StudyInstanceUID", ""),
+        "study_date": s["MainDicomTags"].get("StudyDate", ""),
+        "description": s["MainDicomTags"].get("StudyDescription", ""),
+        "accession": s["MainDicomTags"].get("AccessionNumber", ""),
+        "patient_name": s.get("PatientMainDicomTags", {}).get("PatientName", ""),
+        "patient_id": s.get("PatientMainDicomTags", {}).get("PatientID", ""),
+        "series_count": len(s.get("Series", [])),
+    } for s in rows]
+    studies.sort(key=lambda s: s["study_date"], reverse=True)
+    return studies
+
+
+def download_study(request: Request, orthanc_id: str) -> Path:
+    """Download every instance of a study into the cache (once) and return its folder."""
+    info = _orthanc("GET", f"/studies/{orthanc_id}").json()
+    study_uid = info["MainDicomTags"]["StudyInstanceUID"]
+    atna.emit(
+        atna.EVENT_INSTANCES_ACCESSED, atna.ACTION_READ,
+        [atna.participant_from_request(request)],
+        [{"id": study_uid, "id_type": atna.ID_TYPE_STUDY, "type_code": "2", "type_code_role": "3"}],
+    )
+    folder = CACHE_ROOT / "studies" / hashlib.md5(study_uid.encode()).hexdigest()
+    if not folder.exists():
+        archive = _orthanc("GET", f"/studies/{orthanc_id}/archive").content
+        partial = folder.with_name(folder.name + ".part")
+        with zipfile.ZipFile(io.BytesIO(archive)) as z:
+            z.extractall(partial)          # extractall drops absolute / '..' member paths
+        partial.rename(folder)
+    return folder
 
 
 @router.get("/patients/{patient_id}/studies")

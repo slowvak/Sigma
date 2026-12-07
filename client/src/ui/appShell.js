@@ -38,20 +38,25 @@ export function createAppShell() {
   sidebarHeadingContainer.style.justifyContent = 'space-between';
   sidebarHeadingContainer.style.alignItems = 'center';
   sidebarHeadingContainer.style.marginBottom = '1rem';
+  sidebarHeadingContainer.style.padding = '12px 16px 0';
 
-  const sidebarHeading = document.createElement('h2');
-  sidebarHeading.className = 'sidebar-heading';
-  sidebarHeading.textContent = 'Volumes';
-  sidebarHeading.style.margin = '0';
-  
   const openFolderBtn = document.createElement('button');
   openFolderBtn.textContent = 'Open Folder';
   openFolderBtn.className = 'btn btn-secondary';
   openFolderBtn.style.padding = '4px 8px';
   openFolderBtn.style.fontSize = '0.85rem';
 
-  sidebarHeadingContainer.appendChild(sidebarHeading);
+  const dicomQrBtn = document.createElement('button');
+  dicomQrBtn.textContent = 'DICOM QR';
+  dicomQrBtn.className = 'btn btn-secondary';
+  dicomQrBtn.title = 'Query / retrieve studies from the DICOM server';
+  dicomQrBtn.style.padding = '4px 8px';
+  dicomQrBtn.style.fontSize = '0.85rem';
+
+  sidebarHeadingContainer.style.justifyContent = 'flex-start';
+  sidebarHeadingContainer.style.gap = '8px';
   sidebarHeadingContainer.appendChild(openFolderBtn);
+  sidebarHeadingContainer.appendChild(dicomQrBtn);
   sidebar.appendChild(sidebarHeadingContainer);
   const listContainer = document.createElement('ul');
   listContainer.className = 'volume-list';
@@ -87,5 +92,5 @@ export function createAppShell() {
   app.appendChild(header);
   app.appendChild(body);
 
-  return { listContainer, detailPanel, sidebar, toolPanel, prefsButton, openFolderBtn, helpButton, viewSelect };
+  return { listContainer, detailPanel, sidebar, toolPanel, prefsButton, openFolderBtn, helpButton, viewSelect, dicomQrBtn };
 }

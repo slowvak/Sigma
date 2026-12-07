@@ -103,6 +103,9 @@ services:
       # Folders task mode may open by path (server/api/task.py refuses every load
       # when this is unset): the data folder and the EWOCS work folder.
       SIGMA_DATA_ROOTS: ${DATA_DIR:-${HOME}/Desktop}:${WORK_DIR}
+      # The DICOM server for the viewport grid and DICOM QR. localhost inside this
+      # container is the container itself; the demo Orthanc is on ewocs5's network.
+      SIGMA_ORTHANC_URL: ${SIGMA_ORTHANC_URL:-http://demo-orthanc:8042}
     # Also on ewocs5's network — see the comment on sigmaserver above.
     networks:
       - default

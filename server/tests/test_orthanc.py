@@ -43,3 +43,21 @@ def test_orthanc_unreachable_is_502(monkeypatch):
     with pytest.raises(HTTPException) as e:
         orthanc._orthanc("GET", "/system")
     assert e.value.status_code == 502
+
+
+def test_query_builds_orthanc_query_and_requires_a_field(monkeypatch):
+    seen = {}
+    def fake(method, path, **kw):
+        seen.update(path=path, body=kw["json"])
+        return _Resp([{"ID": "s1", "MainDicomTags": {"StudyDate": "20240101", "AccessionNumber": "A1"},
+                       "PatientMainDicomTags": {"PatientName": "DOE^JANE", "PatientID": "M1"}, "Series": ["x", "y"]}])
+    monkeypatch.setattr(orthanc, "_orthanc", fake)
+    monkeypatch.setattr(orthanc.atna, "emit", lambda *a, **k: None)
+    monkeypatch.setattr(orthanc.atna, "participant_from_request", lambda r: {})
+    out = orthanc.query_studies(None, orthanc.StudyQuery(patient_name=" doe ", patient_id="M1"))
+    assert seen["path"] == "/tools/find"
+    assert seen["body"]["Query"] == {"PatientName": "*doe*", "PatientID": "M1"}
+    assert out[0]["patient_name"] == "DOE^JANE" and out[0]["series_count"] == 2 and out[0]["accession"] == "A1"
+    with pytest.raises(HTTPException) as e:
+        orthanc.query_studies(None, orthanc.StudyQuery())
+    assert e.value.status_code == 422

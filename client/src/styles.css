@@ -913,3 +913,25 @@ input[type="number"] {
 .choice-popup-item:hover { background: #333; }
 .choice-popup-item.current { color: #a0b8ff; font-weight: 600; }
 .choice-popup-empty { color: #a0a0a0; padding: 8px; }
+
+/* ── DICOM Query / Retrieve popup ── */
+
+.qr-overlay { position: fixed; inset: 0; z-index: 9400; background: rgba(10,12,20,0.6); display: flex; align-items: center; justify-content: center; }
+.qr-modal { background: #1e1e1e; border: 1px solid #3a3a3a; border-radius: 8px; padding: 16px; width: min(960px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 10px; color: #e0e0e0; }
+.qr-modal h2 { margin: 0; font-size: 1.05rem; color: #c9a0f5; }
+.qr-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.qr-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #a0a0a0; }
+.qr-form input { background: #111; border: 1px solid #3a3a3a; color: #e0e0e0; padding: 5px 8px; border-radius: 4px; min-width: 190px; }
+.qr-status { min-height: 1.2em; font-size: 12px; color: #a0a0a0; }
+.qr-status.error { color: #ff8080; }
+.qr-results { overflow: auto; border: 1px solid #3a3a3a; border-radius: 4px; min-height: 60px; }
+.qr-results table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.qr-results th, .qr-results td { padding: 5px 8px; text-align: left; border-bottom: 1px solid #2d2d2d; white-space: nowrap; }
+.qr-results th { position: sticky; top: 0; background: #2d2d2d; }
+.qr-results td:nth-child(6) { white-space: normal; }
+.qr-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.qr-modal .btn { background: #3a3a3a; color: #e0e0e0; border: 1px solid #4a4a4a; border-radius: 4px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+.qr-modal .btn:hover:not(:disabled) { background: #474747; }
+.qr-modal .btn-primary { background: #4a9eff; border-color: #4a9eff; color: #fff; font-weight: 600; }
+.qr-modal .btn-primary:hover:not(:disabled) { background: #3a8aee; }
+.qr-modal .btn:disabled { opacity: 0.5; cursor: default; }
