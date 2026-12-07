@@ -34,7 +34,7 @@ describe('addVolumeToList', () => {
     addVolumeToList(vol, container, () => {});
 
     const dims = container.querySelector('.volume-dims');
-    expect(dims.textContent).toBe('512 x 512 x 400');
+    expect(dims.textContent).toBe('512 × 512 × 400');
   });
 
   it('removes "No volumes found" placeholder when adding', () => {
