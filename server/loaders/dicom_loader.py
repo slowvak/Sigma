@@ -556,6 +556,9 @@ def load_dicom_series(file_paths: list[str]) -> tuple[np.ndarray, dict]:
         "data_max": d_max,
         "affine": canonical.affine,
         "origin": [float(v) for v in canonical.affine[:3, 3]],
+        # RAS+ axis the series was acquired along (0 sagittal, 1 coronal, 2 axial): the dominant
+        # direction of the slice axis before canonicalisation. The grid shows this plane.
+        "slice_axis": int(np.argmax(np.abs(affine[:3, 2]))),
         "study_date": str(getattr(first, "StudyDate", "")).strip(),
         "series_description": series_desc,
         "patient_id": str(getattr(first, "PatientID", "")).strip(),

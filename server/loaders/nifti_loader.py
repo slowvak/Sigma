@@ -99,6 +99,8 @@ def load_nifti_volume(filepath: str | Path) -> tuple[np.ndarray, dict]:
         "data_max": d_max,
         "affine": canonical.affine,
         "origin": [float(v) for v in canonical.affine[:3, 3]],
+        # Acquired slice axis: the file's third voxel axis (0 sagittal, 1 coronal, 2 axial in RAS+).
+        "slice_axis": int(np.argmax(np.abs(img.affine[:3, 2]))),
     }
 
     return data, metadata

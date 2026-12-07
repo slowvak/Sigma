@@ -900,6 +900,8 @@ input[type="number"] {
   white-space: nowrap;
   overflow: hidden;
 }
+.grid-cell-info { margin-left: auto; display: flex; gap: 6px; flex-shrink: 0; }
+.grid-cell-info .panel-name, .grid-cell-info .slice-readout { padding-left: 0; }
 .grid-cell-label-part { cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
 .grid-cell-label-part:hover { color: #a0b8ff; text-decoration: underline; }
 .grid-cell-message { margin: auto; color: #a0a0a0; font-size: 13px; padding: 8px; text-align: center; }

@@ -73,6 +73,7 @@ def _ensure_loaded(volume_id: str):
         "data_min": metadata.get("data_min"),
         "data_max": metadata.get("data_max"),
         "origin": metadata.get("origin"),
+        "slice_axis": metadata.get("slice_axis"),
         "study_date": metadata.get("study_date") or old_meta.study_date,
         "series_description": metadata.get("series_description") or old_meta.series_description,
         "patient_id": metadata.get("patient_id") or old_meta.patient_id,

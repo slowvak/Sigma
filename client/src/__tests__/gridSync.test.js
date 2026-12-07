@@ -66,16 +66,26 @@ describe('SliceSync.learn (shift gesture)', () => {
   });
 });
 
-import { sliceAxis, formatStudyDate } from '../viewer/GridLayout.js';
+import { formatStudyDate } from '../viewer/GridLayout.js';
+
+describe('SliceSync.locate (crosshair position)', () => {
+  it('uses world position within a study and ignores differing slice spacing', () => {
+    const s = new SliceSync();
+    const axial = vp('a', 10, { axis: 0, spacing: 3 });          // the slice that moved: x = 30 mm
+    const other = vp('a', 0, { axis: 0, spacing: 1.5 });         // another series, 1.5 mm in x
+    expect(s.locate(axial, other)).toBe(20);
+  });
+  it('applies a learned study offset but never captures a new one', () => {
+    const s = new SliceSync();
+    const a = vp('a', 10), b = vp('b', 10);
+    expect(s.locate(a, b)).toBe(10);
+    expect(s.bias.size).toBe(0);
+    s.learn({ ...b, index: 14 }, [a]);                           // b is 4 slices ahead of a
+    expect(s.locate(a, b)).toBe(14);
+  });
+});
 
 describe('GridLayout helpers', () => {
-  it('slices along the coarsest axis, ties to axial', () => {
-    expect(sliceAxis([0.4, 0.4, 5])).toBe(2);
-    expect(sliceAxis([0.4, 5, 0.4])).toBe(1);
-    expect(sliceAxis([5, 0.4, 0.4])).toBe(0);
-    expect(sliceAxis([1, 1, 1])).toBe(2);
-    expect(sliceAxis([1, 1.03, 1])).toBe(2);     // within 5%: isotropic
-  });
   it('formats DICOM dates', () => {
     expect(formatStudyDate('20170718')).toBe('2017-07-18');
     expect(formatStudyDate('')).toBe('');

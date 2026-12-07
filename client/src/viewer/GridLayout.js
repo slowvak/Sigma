@@ -2,8 +2,8 @@
 /**
  * GridLayout — rows x cols viewports, each with its own series, slice and window/level.
  *
- * Every viewport owns a ViewerState + ViewerPanel on the series' native plane (the RAS+
- * axis with the coarsest spacing). Scrolling one viewport moves every viewport on the same
+ * Every viewport owns a ViewerState + ViewerPanel on the plane the series was acquired in
+ * (from its geometry, never a reformat). Scrolling one viewport moves every viewport on the same
  * plane to the closest slice position (see gridSync.js). Holding Shift while scrolling or
  * dragging moves only that viewport; on release its offset to the other studies is learned.
  * The bottom label shows "study date / series description" (DICOM) or the path (NIfTI);
@@ -23,14 +23,6 @@ export const GRID_LAYOUTS = ['1x1', '1x2', '2x2', '2x3', '3x3', '3x4', '4x4'];  
 const PLANES = ['sagittal', 'coronal', 'axial'];  // indexed by RAS+ axis
 const NO_DICOM_SERVER = 'No DICOM Server Available';
 const PX_PER_SLICE = 6;                            // shift+drag sensitivity
-
-/** RAS+ axis a series is sliced along: the coarsest spacing (ties go to axial). */
-export function sliceAxis(spacing) {
-  let best = 2;
-  if (spacing[1] > spacing[best] * 1.05) best = 1;
-  if (spacing[0] > spacing[best] * 1.05) best = 0;
-  return best;
-}
 
 export function formatStudyDate(d) {
   return /^\d{8}$/.test(d || '') ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : (d || '');
@@ -88,10 +80,14 @@ class Viewport {
     this.clear();
     this.meta = meta;
     this.state = state;
-    this.axis = sliceAxis(meta.voxel_spacing);
+    // Show the plane the series was acquired in, never a reformat.
+    if (![0, 1, 2].includes(meta.slice_axis)) throw new Error(`Volume ${meta.id} has no acquisition plane`);
+    this.axis = meta.slice_axis;
     this.host.replaceChildren();
     this.panel = new ViewerPanel({ container: this.host, axis: PLANES[this.axis], state });
     this.panel.toggleBtn.style.display = 'none';
+    // Orientation + slice readout live at the right end of the bottom bar (see renderLabel).
+    this.panel.container.querySelector('.panel-label-bar').style.display = 'none';
     this.panel.showOblique = false;
     state.volume = volume;
     this.panel.setVolume(volume, meta.dimensions, meta.voxel_spacing);
@@ -128,6 +124,14 @@ class Viewport {
       );
     } else {
       this.labelBar.append(part(m.relative_path || m.path, () => this.grid.pickNifti(this)));
+    }
+    if (this.panel) {
+      // Move (not copy) the panel's own spans so the live slice readout keeps updating.
+      const info = document.createElement('span');
+      info.className = 'grid-cell-info';
+      const bar = this.panel.container.querySelector('.panel-label-bar');
+      info.append(bar.querySelector('.panel-name'), this.panel.sliceReadout);
+      this.labelBar.append(info);
     }
   }
 }
@@ -243,6 +247,10 @@ export class GridLayout {
     }
     vp.show(meta, volume, state);
     vp.orthancStudyId = orthancStudyId;
+    // Crosshairs follow the active image (the open volume until you click another), so a series
+    // that finishes loading later does not move them.
+    const ref = this.viewports[this._active];
+    this._updateCrosshairs(ref.state ? ref : vp);
   }
 
   /** Load a series into a viewport; a failure leaves the message in that viewport and throws. */
@@ -344,8 +352,8 @@ export class GridLayout {
   }
 
   // ── slice sync ─────────────────────────────────────────────────────────────────────────
-  _desc(vp, index = vp.state.cursor[vp.axis]) {
-    const a = vp.axis;
+  _desc(vp, a = vp.axis) {
+    const index = vp.state.cursor[a];
     const { origin, voxel_spacing, dimensions } = vp.meta;
     if (!origin) throw new Error(`Volume ${vp.meta.id} has no origin; cannot place its slices`);
     return { study: vp.studyKey, axis: a, origin: origin[a], spacing: voxel_spacing[a], dim: dimensions[a], index };
@@ -360,7 +368,9 @@ export class GridLayout {
     if (idx === vp.lastIdx) return;            // in-plane click, W/L, etc.
     const old = vp.lastIdx;
     vp.lastIdx = idx;
-    if (this._propagating || this._shiftVp === vp) return;
+    if (this._propagating) return;            // followers snap to their own slices; only the scrolled image places crosshairs
+    this._updateCrosshairs(vp);               // also while shift-dragging
+    if (this._shiftVp === vp) return;
     const others = this._samePlane(vp);
     if (!others.length) return;
     this._propagating = true;
@@ -375,6 +385,24 @@ export class GridLayout {
       });
     } finally {
       this._propagating = false;
+    }
+  }
+
+  /**
+   * vp's slice moved: put the crosshair line of every perpendicular viewport (different slice
+   * axis) at that slice. The crosshair is the other viewport's cursor on vp's axis, so this
+   * sets that cursor component; their own slice (and therefore sync) is untouched.
+   */
+  _updateCrosshairs(vp) {
+    const a = vp.axis;
+    const src = this._desc(vp);
+    for (const o of this.viewports) {
+      if (o === vp || !o.state || o.axis === a) continue;
+      const idx = this.sync.locate(src, this._desc(o, a));
+      if (idx === o.state.cursor[a]) continue;
+      const c = [...o.state.cursor];
+      c[a] = idx;
+      o.state.setCursor(c[0], c[1], c[2]);
     }
   }
 

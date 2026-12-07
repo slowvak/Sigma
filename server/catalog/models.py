@@ -27,6 +27,8 @@ class VolumeMetadata(BaseModel):
     relative_path: str | None = None
     # RAS+ world position (mm) of voxel [0,0,0]; with voxel_spacing it places every slice.
     origin: list[float] | None = None
+    # RAS+ axis the series was acquired along (0 sagittal, 1 coronal, 2 axial); set once loaded.
+    slice_axis: int | None = None
     study_date: str | None = None
     series_description: str | None = None
     patient_id: str | None = None

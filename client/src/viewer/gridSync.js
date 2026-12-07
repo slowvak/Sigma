@@ -61,4 +61,15 @@ export class SliceSync {
     const common = slicePos(ref, ref.index) - this._bias(ref, slicePos(ref, ref.index));
     this.bias.set(this._key(moved), slicePos(moved, moved.index) - common);
   }
+
+  /**
+   * Index in `target` (same axis as `source`) at the slice position of source's current slice.
+   * Used to place a crosshair line; unlike propagate() it never captures a new offset, so a
+   * study with no learned offset is located by world position.
+   */
+  locate(source, target) {
+    const sb = this.bias.get(this._key(source)) ?? 0;
+    const tb = this.bias.get(this._key(target)) ?? 0;
+    return nearestIndex(target, slicePos(source, source.index) - sb + tb);
+  }
 }
