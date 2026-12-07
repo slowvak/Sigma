@@ -11,7 +11,18 @@ export function createAppShell() {
   helpButton.className = 'btn btn-secondary';
   helpButton.title = 'Help';
   helpButton.setAttribute('aria-label', 'Open help');
-  helpButton.style.marginLeft = 'auto';
+  const viewSelect = document.createElement('select');
+  viewSelect.className = 'btn btn-secondary view-select';
+  viewSelect.title = 'View layout (rows x columns)';
+  viewSelect.setAttribute('aria-label', 'View layout');
+  const viewLabel = document.createElement('label');
+  viewLabel.className = 'view-select-label';
+  viewLabel.textContent = 'View ';
+  viewLabel.appendChild(viewSelect);
+  viewLabel.style.marginLeft = 'auto';
+  header.appendChild(viewLabel);
+
+  helpButton.style.marginLeft = '12px';
   helpButton.style.fontWeight = 'bold';
   helpButton.style.fontSize = '1rem';
   helpButton.style.padding = '4px 10px';
@@ -76,5 +87,5 @@ export function createAppShell() {
   app.appendChild(header);
   app.appendChild(body);
 
-  return { listContainer, detailPanel, sidebar, toolPanel, prefsButton, openFolderBtn, helpButton };
+  return { listContainer, detailPanel, sidebar, toolPanel, prefsButton, openFolderBtn, helpButton, viewSelect };
 }

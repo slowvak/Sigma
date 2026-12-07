@@ -25,6 +25,11 @@ class VolumeMetadata(BaseModel):
     series_instance_uid: str | None = None
     orientation_label: str | None = None
     relative_path: str | None = None
+    # RAS+ world position (mm) of voxel [0,0,0]; with voxel_spacing it places every slice.
+    origin: list[float] | None = None
+    study_date: str | None = None
+    series_description: str | None = None
+    patient_id: str | None = None
 
 
 class SegmentationMetadata(BaseModel):

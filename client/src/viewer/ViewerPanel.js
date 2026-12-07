@@ -98,6 +98,7 @@ export class ViewerPanel {
     this._panX = 0;
     this._panY = 0;
     this._zoomLevel = 1;
+    this.showOblique = true; // GridLayout turns this off: there is no oblique panel to point at
 
     this._buildDOM();
     this._setupResizeObserver();
@@ -1045,7 +1046,7 @@ export class ViewerPanel {
     this._drawCrosshairs();
 
     // Draw oblique intersection line and rotation handles
-    this._drawObliqueLine();
+    if (this.showOblique) this._drawObliqueLine();
 
     // Update readout and slider
     const maxSlice = this._getMaxSlice();

@@ -30,6 +30,11 @@ DEFAULT_CONFIG = {
         "server": "http://localhost:8050",
         "models": []
     },
+    "dicom": {
+        "orthanc_url": "http://localhost:8042",
+        "username": "",
+        "password": ""
+    },
     "filters": {
         "kernel_2d": "3x3",
         "kernel_3d": "3x3x3",

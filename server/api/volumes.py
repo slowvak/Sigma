@@ -72,6 +72,10 @@ def _ensure_loaded(volume_id: str):
         "window_width": metadata["window_width"],
         "data_min": metadata.get("data_min"),
         "data_max": metadata.get("data_max"),
+        "origin": metadata.get("origin"),
+        "study_date": metadata.get("study_date") or old_meta.study_date,
+        "series_description": metadata.get("series_description") or old_meta.series_description,
+        "patient_id": metadata.get("patient_id") or old_meta.patient_id,
     })
     _metadata_registry[volume_id] = updated
     _volume_cache[volume_id] = (data, metadata)

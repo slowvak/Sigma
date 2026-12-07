@@ -59,6 +59,7 @@ class _FrameSlice:
                  # carried from the parent dataset / frame VOI so naming,
                  # modality and windowing survive the split
                  "Modality", "StudyDescription", "SeriesDescription",
+                 "StudyDate", "PatientID",
                  "WindowCenter", "WindowWidth", "GantryDetectorTilt")
 
     def __init__(self, **kw):
@@ -386,6 +387,8 @@ def load_dicom_series(file_paths: list[str]) -> tuple[np.ndarray, dict]:
                         Modality=str(getattr(ds, "Modality", "unknown")),
                         StudyDescription=str(getattr(ds, "StudyDescription", "")),
                         SeriesDescription=str(getattr(ds, "SeriesDescription", "")),
+                        StudyDate=str(getattr(ds, "StudyDate", "")),
+                        PatientID=str(getattr(ds, "PatientID", "")),
                         WindowCenter=g["window_center"], WindowWidth=g["window_width"],
                         GantryDetectorTilt=getattr(ds, "GantryDetectorTilt", None),
                     ))
@@ -552,6 +555,10 @@ def load_dicom_series(file_paths: list[str]) -> tuple[np.ndarray, dict]:
         "data_min": d_min,
         "data_max": d_max,
         "affine": canonical.affine,
+        "origin": [float(v) for v in canonical.affine[:3, 3]],
+        "study_date": str(getattr(first, "StudyDate", "")).strip(),
+        "series_description": series_desc,
+        "patient_id": str(getattr(first, "PatientID", "")).strip(),
     }
 
     return data, metadata

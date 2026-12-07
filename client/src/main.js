@@ -13,6 +13,7 @@ import { createConnectionStatus, updateConnectionStatus } from './ui/connectionS
 import { fetchVolumes, fetchVolumeMetadata, fetchVolumeData, resampleVolume, requestRegistration } from './api.js';
 import { ViewerState } from './viewer/ViewerState.js';
 import { FourPanelLayout } from './viewer/FourPanelLayout.js';
+import { GridLayout, GRID_LAYOUTS } from './viewer/GridLayout.js';
 import { createPresetBar } from './ui/presetBar.js';
 import { refineContourAxial, fillHolesOnSlice } from './viewer/contourRefiner.js';
 import { loadAppConfig, appConfig } from './configStore.js';
@@ -27,6 +28,38 @@ import { uploadVolumes } from './api.js';
 let currentVolume = null;
 let currentLayout = null;
 let currentSyncBridge = null;
+let _afterOpen = null;
+
+// View dropdown: '4-panel' (the original axial/coronal/sagittal/oblique layout) or a
+// rows x cols viewport grid. The open volume's state/volume are kept here so switching
+// layouts never reloads it or drops unsaved segmentation edits.
+const VIEW_OPTIONS = ['4-panel', ...GRID_LAYOUTS];
+let viewMode = '4-panel';
+let openState = null;     // ViewerState of the open volume
+let openVolume32 = null;  // its Float32Array
+let openMeta = null;      // its VolumeMetadata
+
+function _applyViewMode(detailPanel) {
+  if (!openState || !currentLayout) return;
+  const prev = currentLayout;
+  const grid = prev instanceof GridLayout ? prev : null;
+  const preset = grid ? grid.snapshot() : null;
+  const cache = grid ? grid.cache : null;
+  prev.destroy();
+  openState.singleView = null;
+  if (viewMode === '4-panel') {
+    currentLayout = new FourPanelLayout({ container: detailPanel, state: openState });
+    currentLayout.setVolume(openVolume32, openState.dims, openState.spacing);
+    return;
+  }
+  const [rows, cols] = viewMode.split('x').map(Number);
+  currentLayout = new GridLayout({
+    container: detailPanel, rows, cols,
+    primary: { state: openState, meta: openMeta, volume: openVolume32 },
+    preset, cache,
+  });
+  currentLayout.start();
+}
 
 // Drag-and-drop: prevent browser navigation immediately (before init() awaits complete).
 // Files dropped before the app is ready are queued and drained when _initDragDrop is called.
@@ -152,7 +185,16 @@ async function init() {
     // If skipped, continue to show empty volume list
   }
 
-  const { listContainer, detailPanel, sidebar, toolPanel, prefsButton, openFolderBtn, helpButton } = createAppShell();
+  const { listContainer, detailPanel, sidebar, toolPanel, prefsButton, openFolderBtn, helpButton, viewSelect } = createAppShell();
+
+  for (const v of VIEW_OPTIONS) viewSelect.add(new Option(v, v));
+  viewSelect.value = viewMode;
+  viewSelect.addEventListener('change', () => {
+    viewMode = viewSelect.value;
+    _applyViewMode(detailPanel);
+  });
+  // openVolume() builds the 4-panel layout; this swaps in the chosen view afterwards.
+  _afterOpen = () => _applyViewMode(detailPanel);
 
   if (openFolderBtn) {
     openFolderBtn.addEventListener('click', async () => {
@@ -724,6 +766,8 @@ async function openVolume(volume, { detailPanel, sidebar, toolPanel }) {
     currentLayout = new FourPanelLayout({ container: detailPanel, state });
     state.volume = float32Volume;
     currentLayout.setVolume(float32Volume, dims, spacing);
+    openState = state; openVolume32 = float32Volume; openMeta = metadata;
+    if (viewMode !== '4-panel' && _afterOpen) _afterOpen();
 
     // Check for companion segmentation file (e.g. volume_seg.nii.gz)
     // Only prompt if no seg data is already loaded.

@@ -194,6 +194,9 @@ app.include_router(config_router)
 from server.api.multivolume import router as multivolume_router
 app.include_router(multivolume_router)
 
+from server.api.orthanc import router as orthanc_router
+app.include_router(orthanc_router)
+
 # Catalog of discovered volumes (populated at startup)
 _catalog: list[VolumeMetadata] = []
 # Catalog of segmentations grouped by volume ID

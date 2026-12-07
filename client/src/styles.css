@@ -869,3 +869,47 @@ input[type="number"] {
   background: #4a9eff;
   border-radius: 2px;
 }
+
+/* ── View dropdown + viewport grid ── */
+
+.view-select-label { font-size: 0.85rem; color: #c9a0f5; }
+.view-select { padding: 4px 6px; font-size: 0.85rem; }
+
+.grid-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #000;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+.grid-cell.active { outline-color: #6382ff; }
+.grid-cell-host { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.grid-cell-label {
+  height: 24px;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  background: #2d2d2d;
+  border-top: 1px solid #3a3a3a;
+  font-size: 12px;
+  color: #e0e0e0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.grid-cell-label-part { cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
+.grid-cell-label-part:hover { color: #a0b8ff; text-decoration: underline; }
+.grid-cell-message { margin: auto; color: #a0a0a0; font-size: 13px; padding: 8px; text-align: center; }
+.grid-cell-message.error { color: #ff8080; }
+.grid-banner { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px; background: #5a1d1d; color: #fff; font-size: 12px; z-index: 5; }
+
+.choice-popup-overlay { position: fixed; inset: 0; z-index: 9500; background: rgba(10,12,20,0.6); display: flex; align-items: center; justify-content: center; }
+.choice-popup { background: #1e1e1e; border: 1px solid #3a3a3a; border-radius: 8px; padding: 8px; min-width: 320px; max-width: 80vw; max-height: 70vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.choice-popup-title { font-weight: 600; color: #c9a0f5; padding: 4px 8px 8px; }
+.choice-popup-item { text-align: left; background: transparent; border: 0; color: #e0e0e0; padding: 6px 8px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.choice-popup-item:hover { background: #333; }
+.choice-popup-item.current { color: #a0b8ff; font-weight: 600; }
+.choice-popup-empty { color: #a0a0a0; padding: 8px; }

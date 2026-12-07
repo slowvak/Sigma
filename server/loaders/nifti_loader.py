@@ -98,6 +98,7 @@ def load_nifti_volume(filepath: str | Path) -> tuple[np.ndarray, dict]:
         "data_min": d_min,
         "data_max": d_max,
         "affine": canonical.affine,
+        "origin": [float(v) for v in canonical.affine[:3, 3]],
     }
 
     return data, metadata

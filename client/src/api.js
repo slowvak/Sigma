@@ -69,3 +69,29 @@ export async function requestRegistration(sourceId, targetId, method = 'rigid') 
   const windowWidth  = wwHdr ? Number(wwHdr) : null;
   return { buffer, newDims, spacing, windowCenter, windowWidth };
 }
+
+async function _json(response, what) {
+  if (!response.ok) {
+    let detail = '';
+    try { detail = (await response.json()).detail ?? ''; } catch { /* body not JSON */ }
+    const err = new Error(`${what} failed: ${response.status} ${detail}`.trim());
+    err.status = response.status;   // 502 from /orthanc = the DICOM server is unreachable
+    throw err;
+  }
+  return response.json();
+}
+
+/** Studies of a patient in Orthanc, newest first. */
+export async function fetchOrthancStudies(patientId) {
+  return _json(await fetch(`${API_BASE}/orthanc/patients/${encodeURIComponent(patientId)}/studies`), 'Orthanc studies');
+}
+
+/** Series of an Orthanc study (by Orthanc id), ordered by series number. */
+export async function fetchOrthancSeries(orthancStudyId) {
+  return _json(await fetch(`${API_BASE}/orthanc/studies/${orthancStudyId}/series`), 'Orthanc series');
+}
+
+/** Download an Orthanc series into the server and return its VolumeMetadata. */
+export async function loadOrthancSeries(orthancSeriesId) {
+  return _json(await fetch(`${API_BASE}/orthanc/series/${orthancSeriesId}/load`, { method: 'POST' }), 'Orthanc series load');
+}
