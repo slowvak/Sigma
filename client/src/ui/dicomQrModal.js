@@ -9,9 +9,11 @@ import { formatStudyDate } from '../viewer/GridLayout.js';
 const NO_DICOM_SERVER = 'No DICOM Server Available';   // the server answers 502 when Orthanc is unreachable
 
 /**
- * @param {{ onRetrieved: () => Promise<void> }} opts  called after studies were added to the list
+ * @param {{ onRetrieved: (released: boolean) => Promise<void>, hasVolumes: () => boolean }} opts
+ *   onRetrieved is called after studies were added to the list; released is true when the
+ *   previously loaded volumes were dropped.
  */
-export function openDicomQrModal({ onRetrieved }) {
+export function openDicomQrModal({ onRetrieved, hasVolumes }) {
   const overlay = document.createElement('div');
   overlay.className = 'qr-overlay';
   const modal = document.createElement('div');
@@ -77,6 +79,22 @@ export function openDicomQrModal({ onRetrieved }) {
   document.addEventListener('keydown', onKey);
   closeBtn.addEventListener('click', close);
   overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+
+  // Inline Yes/No in the status line; resolves true for Yes, false for No.
+  const askRelease = () => new Promise((resolve) => {
+    setStatus('Release the volumes currently loaded in Sigma? Only the newly retrieved volumes will remain. ');
+    const yes = document.createElement('button');
+    yes.className = 'btn btn-primary';
+    yes.textContent = 'Yes, release';
+    const no = document.createElement('button');
+    no.className = 'btn btn-secondary';
+    no.textContent = 'No, keep them';
+    const answer = (v) => () => { yes.remove(); no.remove(); resolve(v); };
+    yes.addEventListener('click', answer(true));
+    no.addEventListener('click', answer(false));
+    status.append(yes, ' ', no);
+    yes.focus();
+  });
 
   const setStatus = (text, isError = false) => {
     status.textContent = text;
@@ -145,10 +163,11 @@ export function openDicomQrModal({ onRetrieved }) {
   retrieveBtn.addEventListener('click', async () => {
     const picked = selected();
     retrieveBtn.disabled = searchBtn.disabled = true;
+    const release = hasVolumes() && await askRelease();
     setStatus(`Retrieving ${picked.length} stud${picked.length === 1 ? 'y' : 'ies'}…`);
     try {
-      const vols = await retrieveStudies(picked.map(r => r.orthanc_id));
-      await onRetrieved();
+      const vols = await retrieveStudies(picked.map(r => r.orthanc_id), release);
+      await onRetrieved(release);
       setStatus(`${vols.length} series added to the volume list`);
     } catch (err) {
       reportError(err);

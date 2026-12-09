@@ -107,11 +107,11 @@ export async function queryOrthanc({ patientName = '', patientId = '', accession
 }
 
 /** Download the given Orthanc studies and add their series to the volume list. */
-export async function retrieveStudies(studyIds) {
+export async function retrieveStudies(studyIds, releaseCurrent = false) {
   const response = await fetch(`${API_BASE}/orthanc/retrieve`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ study_ids: studyIds }),
+    body: JSON.stringify({ study_ids: studyIds, release_current: releaseCurrent }),
   });
   return _json(response, 'DICOM retrieve');
 }

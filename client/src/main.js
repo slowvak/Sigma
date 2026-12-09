@@ -220,7 +220,18 @@ async function init() {
 
   dicomQrBtn.addEventListener('click', () => openDicomQrModal({
     // Retrieved series join the catalog server-side; redraw the list so they appear.
-    onRetrieved: async () => renderVolumeList(await fetchVolumes(), listContainer, selectHandler),
+    hasVolumes: () => listContainer.querySelector('[data-volume-id]') !== null,
+    onRetrieved: async (released) => {
+      renderVolumeList(await fetchVolumes(), listContainer, selectHandler);
+      if (released) {   // the open volume is gone with the rest
+        renderEmptyState(detailPanel);
+        currentVolume = null;
+        if (currentLayout) {
+          currentLayout.destroy();
+          currentLayout = null;
+        }
+      }
+    },
   }));
 
   if (prefsButton) {

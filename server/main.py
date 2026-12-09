@@ -308,6 +308,7 @@ def _find_series_dir_by_filename(filename: str):
 
 class RetrieveRequest(BaseModel):
     study_ids: list[str] = Field(min_length=1, max_length=50)   # Orthanc study ids
+    release_current: bool = False   # drop every volume not in this retrieve
 
 
 @app.post("/api/v1/orthanc/retrieve", response_model=list[VolumeMetadata])
@@ -320,7 +321,7 @@ async def retrieve_studies(request: Request, body: RetrieveRequest):
     """
     import asyncio
     from server.api.orthanc import download_study
-    from server.api.volumes import _metadata_registry
+    from server.api.volumes import _metadata_registry, unregister_volume
     loop = asyncio.get_running_loop()
     ids: list[str] = []
     for study_id in body.study_ids:
@@ -332,6 +333,13 @@ async def retrieve_studies(request: Request, body: RetrieveRequest):
         if fresh:
             cat, _, _ = _register_entries(fresh)
             _catalog.extend(cat)
+    if body.release_current:
+        # After the downloads, so a failed retrieve leaves the current volumes alone.
+        keep = set(ids)
+        for vol in [v for v in _catalog if v.id not in keep]:
+            unregister_volume(vol.id)
+            _segmentation_catalog.pop(vol.id, None)
+        _catalog[:] = [v for v in _catalog if v.id in keep]
     return [m for m in _catalog if m.id in set(ids)]
 
 

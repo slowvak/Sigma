@@ -21,12 +21,12 @@ assembled:
 {
   "url": "http://localhost:5275/?volume=…&mode=qc&task_id=…&callback=…#token=eyJ…",
   "token": "eyJ…",
-  "expiresInMinutes": 120
+  "expiresInMinutes": 600
 }
 ```
 
 That token is scoped to one task and one volume, expires (`SIGMA_HANDOFF_TTL_MIN`,
-default 120 minutes), and is rejected by ewocs5's own auth middleware, so it
+default 600 minutes), and is rejected by ewocs5's own auth middleware, so it
 cannot be replayed against the rest of that API. `taskId` and `volume` must be
 supplied together; omit both for a browse-only session.
 
