@@ -12,6 +12,7 @@
 import { ViewerPanel } from './ViewerPanel.js';
 import { ViewerState } from './ViewerState.js';
 import { SliceSync } from './gridSync.js';
+import { computeWLDrag } from './windowLevel.js';
 import {
   fetchVolumeMetadata, fetchVolumeData, fetchVolumes,
   fetchOrthancStudies, fetchOrthancSeries, loadOrthancSeries,
@@ -161,6 +162,7 @@ export class GridLayout {
     this._shiftVp = null;
     this._primaryUsed = false;
     this._active = 0;
+    this._activeListeners = [];
     this._destroyed = false;
 
     this.grid = document.createElement('div');
@@ -173,7 +175,7 @@ export class GridLayout {
     this.viewports = [];
     for (let i = 0; i < rows * cols; i++) {
       const vp = new Viewport(this, i);
-      vp.cell.addEventListener('mousedown', () => { this._active = i; this._markActive(); });
+      vp.cell.addEventListener('mousedown', () => this._setActive(i));
       this._wireGestures(vp);
       this.viewports.push(vp);
       this.grid.appendChild(vp.cell);
@@ -203,6 +205,15 @@ export class GridLayout {
   snapshot() {
     return this.viewports.map(v => (v.meta ? { meta: v.meta, orthancStudyId: v.orthancStudyId } : null));
   }
+
+  _setActive(i) {
+    this._active = i;
+    this._markActive();
+    for (const fn of this._activeListeners) fn(this.state);
+  }
+
+  /** Call fn(state) whenever another viewport becomes the active one. */
+  onActiveChange(fn) { this._activeListeners.push(fn); }
 
   _markActive() {
     this.viewports.forEach((v, i) => v.cell.classList.toggle('active', i === this._active));
@@ -431,6 +442,26 @@ export class GridLayout {
       const d = e.deltaY || e.deltaX;
       if (d) this._step(vp, d > 0 ? -1 : 1);
     }, { capture: true, passive: false });
+
+    // Shift+right-drag: window/level of this viewport only (its own ViewerState).
+    vp.cell.addEventListener('mousedown', (e) => {
+      if (!e.shiftKey || e.button !== 2 || !vp.state) return;
+      e.preventDefault(); e.stopPropagation();
+      this._setActive(vp.index);
+      let last = [e.clientX, e.clientY];
+      const move = (m) => {
+        const { center, width } = computeWLDrag(m.clientX - last[0], m.clientY - last[1],
+          vp.state.windowCenter, vp.state.windowWidth);
+        vp.state.setWindowLevel(center, width);
+        last = [m.clientX, m.clientY];
+      };
+      const up = () => {
+        window.removeEventListener('mousemove', move);
+        window.removeEventListener('mouseup', up);
+      };
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+    }, { capture: true });
 
     vp.cell.addEventListener('mousedown', (e) => {
       if (!e.shiftKey || e.button !== 0 || !vp.state) return;

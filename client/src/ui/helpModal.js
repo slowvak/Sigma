@@ -114,7 +114,7 @@ export function openHelpModal() {
   ]));
 
   modal.appendChild(section('Window / Level', [
-    ['Adjust W/L', 'Ctrl+drag on any panel \u2014 left/right changes Window width, up/down changes Level'],
+    ['Adjust W/L', 'Ctrl+drag or Shift+right-drag on a panel \u2014 left/right changes Window width, up/down changes Level. Each viewport keeps its own W/L; the W and L boxes in the tool panel act on the selected viewport'],
     ['W/L readout', 'Current values shown as "W: nnn L: nnn" in the tool panel'],
     ['Presets', 'Brain, Bone, Lung, Abd buttons apply standard radiological window/level presets instantly'],
   ]));
@@ -126,7 +126,7 @@ export function openHelpModal() {
     ['Grow3D', 'Like Grow2D but expands through all three dimensions using 6-connectivity. Min\u2013Max range is shared with Grow2D. Clicking an already-labeled voxel seeds from that point using the stored range, or computes it from the entire labeled volume if not yet set.'],
     ['Brush Radius', 'Slider controls paint brush size in pixels'],
     ['Brush Depth', 'Number of adjacent slices the brush paints through simultaneously (odd numbers only)'],
-    ['Intensity Limits', 'Constrain paint to voxels within a min/max HU range'],
+    ['Object Intensity Limits', 'Constrain paint to voxels within a min/max HU range'],
     ['Label Overlay Opacity', 'Controls how opaque the segmentation colour overlay appears (0\u2013100%)'],
   ]));
 

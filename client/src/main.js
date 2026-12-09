@@ -40,6 +40,8 @@ let openState = null;     // ViewerState of the open volume
 let openVolume32 = null;  // its Float32Array
 let openMeta = null;      // its VolumeMetadata
 
+let _attachLayoutToWL = null;  // set by the tool panel: points its W/L controls at a new layout
+
 function _applyViewMode(detailPanel) {
   if (!openState || !currentLayout) return;
   const prev = currentLayout;
@@ -51,6 +53,7 @@ function _applyViewMode(detailPanel) {
   if (viewMode === '4-panel') {
     currentLayout = new FourPanelLayout({ container: detailPanel, state: openState });
     currentLayout.setVolume(openVolume32, openState.dims, openState.spacing);
+    _attachLayoutToWL?.(currentLayout);
     return;
   }
   const [rows, cols] = viewMode.split('x').map(Number);
@@ -59,6 +62,7 @@ function _applyViewMode(detailPanel) {
     primary: { state: openState, meta: openMeta, volume: openVolume32 },
     preset, cache,
   });
+  _attachLayoutToWL?.(currentLayout);
   currentLayout.start();
 }
 
@@ -948,20 +952,57 @@ function _setupToolPanel(toolPanel, state, metadata, sidebar, detailPanel) {
   const inTask = !!getTaskParams();
   if (!inTask) toolPanel.appendChild(backBtn);
 
-  // W/L presets (compact)
-  const presetBar = createPresetBar(state);
-  presetBar.classList.add('compact-presets');
-  toolPanel.appendChild(presetBar);
+  // W/L presets and entry fields act on the active viewport (each viewport has its own
+  // ViewerState); they rebind when another viewport is clicked.
+  const presetHost = document.createElement('div');
+  toolPanel.appendChild(presetHost);
 
-  // W/L readout (inline)
-  const wlReadout = document.createElement('div');
-  wlReadout.className = 'compact-wl-readout';
-  const updateWL = () => {
-    wlReadout.textContent = `W: ${Math.round(state.windowWidth)}  L: ${Math.round(state.windowCenter)}`;
+  const wlBox = document.createElement('div');
+  wlBox.className = 'compact-wl-readout';
+  const wlField = (label) => {
+    const l = document.createElement('label');
+    l.textContent = `${label} `;
+    const i = document.createElement('input');
+    i.type = 'number';
+    i.style.width = '64px';
+    l.appendChild(i);
+    wlBox.append(l, ' ');
+    return i;
   };
-  updateWL();
-  state.subscribe(updateWL);
-  toolPanel.appendChild(wlReadout);
+  const wInput = wlField('W');
+  const lInput = wlField('L');
+  toolPanel.appendChild(wlBox);
+
+  let wlState = null;
+  let wlUnsub = null;
+  const showWL = () => {
+    if (document.activeElement !== wInput) wInput.value = Math.round(wlState.windowWidth);
+    if (document.activeElement !== lInput) lInput.value = Math.round(wlState.windowCenter);
+  };
+  const applyWL = () => {
+    const w = parseFloat(wInput.value);
+    const l = parseFloat(lInput.value);
+    if (Number.isFinite(w) && Number.isFinite(l)) wlState.setWindowLevel(l, w);
+  };
+  for (const i of [wInput, lInput]) {
+    i.addEventListener('change', applyWL);
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') applyWL(); });
+  }
+  const bindWL = (st) => {
+    wlUnsub?.();
+    wlState = st;
+    const presetBar = createPresetBar(st);
+    presetBar.classList.add('compact-presets');
+    presetHost.replaceChildren(presetBar);
+    wlUnsub = st.subscribe(showWL);
+    showWL();
+  };
+  bindWL(state);
+  // The grid is (re)built after this panel, and on every view-mode change: follow its active viewport.
+  _attachLayoutToWL = (layout) => {
+    bindWL(layout.state);
+    if (layout instanceof GridLayout) layout.onActiveChange(bindWL);
+  };
   
   // Save / Load mask — toggle based on whether a mask is loaded
   const saveSec = document.createElement('div');
@@ -1478,7 +1519,7 @@ function _setupToolPanel(toolPanel, state, metadata, sidebar, detailPanel) {
   const constrSec = document.createElement('div');
   constrSec.className = 'tool-section compact';
   constrSec.innerHTML = `
-    <label class="detail-label">Intensity Limits (Min / Max)</label>
+    <label class="detail-label">Object Intensity Limits (Min / Max)</label>
     <div style="display:flex; gap:8px;">
       <input type="number" id="paint-min" value="${state.paintConstraintMin}" style="width:50%; background:#fff; border:1px solid #ccc; border-radius:4px; padding:4px;">
       <input type="number" id="paint-max" value="${state.paintConstraintMax}" style="width:50%; background:#fff; border:1px solid #ccc; border-radius:4px; padding:4px;">
