@@ -231,6 +231,11 @@ def discover_dicom_series(root: Path) -> list[dict]:
         uid = str(getattr(ds, "SeriesInstanceUID", "")).strip()
         if not uid:
             continue
+        # ponytail: DWI stores every b-value under one SeriesInstanceUID at the same
+        # slice positions; load_dicom_series would keep one image per position. One
+        # volume per b-value instead. Standard DiffusionBValue only (no vendor tags).
+        bval = getattr(ds, "DiffusionBValue", None)
+        key = uid if bval is None else f"{uid}|b{float(bval):g}"
 
         # Must be positionable: a real position tag, an Enhanced file whose
         # positions live in the functional groups, or at minimum a thickness we
@@ -242,7 +247,7 @@ def discover_dicom_series(root: Path) -> list[dict]:
         if not hasattr(ds, "Rows") or not hasattr(ds, "Columns"):
             continue
 
-        if uid not in series_map:
+        if key not in series_map:
             study_uid = str(getattr(ds, "StudyInstanceUID", "")).strip()
             study_desc = str(getattr(ds, "StudyDescription", "")).strip()
             series_desc = str(getattr(ds, "SeriesDescription", "")).strip()
@@ -267,7 +272,7 @@ def discover_dicom_series(root: Path) -> list[dict]:
                            if hasattr(ds, "ImageOrientationPatient")
                            else geom.get("orientation"))
 
-            series_map[uid] = {
+            series_map[key] = {
                 "series_uid": uid,
                 "study_uid": study_uid,
                 "name": name,
@@ -279,6 +284,7 @@ def discover_dicom_series(root: Path) -> list[dict]:
                 "orientation": orientation,
                 "thickness": _series_thickness(ds),
                 "positions": [],
+                "b_value": None if bval is None else float(bval),
             }
 
         if multiframe:
@@ -288,13 +294,21 @@ def discover_dicom_series(root: Path) -> list[dict]:
             for i in range(n_frames):
                 fpos = _frame_geometry(ds, i)["position"]
                 if fpos is not None:
-                    series_map[uid]["positions"].append(fpos)
-            series_map[uid]["frames"] = series_map[uid].get("frames", 0) + n_frames
+                    series_map[key]["positions"].append(fpos)
+            series_map[key]["frames"] = series_map[key].get("frames", 0) + n_frames
         else:
             pos = getattr(ds, "ImagePositionPatient", None)
             if pos is not None:
-                series_map[uid]["positions"].append([float(v) for v in pos])
-        series_map[uid]["files"].append(str(f))
+                series_map[key]["positions"].append([float(v) for v in pos])
+        series_map[key]["files"].append(str(f))
+
+    # Name the per-b-value volumes of a split series; a lone b-value keeps its plain name.
+    n_b = {}
+    for info in series_map.values():
+        n_b[info["series_uid"]] = n_b.get(info["series_uid"], 0) + 1
+    for info in series_map.values():
+        if info["b_value"] is not None and n_b[info["series_uid"]] > 1:
+            info["name"] = f"{info['name']} (b={info['b_value']:g})"
 
     # Convert to list, compute dimensions, filter small series
     result = []
