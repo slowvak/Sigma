@@ -20,6 +20,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
+from server import auth
 from server.catalog.models import VolumeMetadata, SegmentationMetadata
 from server.loaders.nifti_loader import load_nifti_volume, load_nifti_segmentation
 
@@ -77,7 +78,7 @@ def _validate_callback_url(url: str) -> None:
 
 
 @router.get("/load-volume")
-async def load_volume_by_path(path: str):
+async def load_volume_by_path(path: str, request: Request):
     """Register and load a volume by filesystem path. Returns volume metadata
     with an assigned ID that can be used with existing /volumes endpoints.
 
@@ -89,6 +90,7 @@ async def load_volume_by_path(path: str):
         register_volume, _ensure_loaded,
     )
 
+    auth.require_path_access(getattr(request.state, "claims", {}) or {}, path)
     filepath = _resolve_within_roots(path)
     if not filepath.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
@@ -128,13 +130,14 @@ async def load_volume_by_path(path: str):
 
 
 @router.get("/load-segmentation")
-async def load_segmentation_by_path(path: str, volume_id: str):
+async def load_segmentation_by_path(path: str, volume_id: str, request: Request):
     """Load a segmentation mask by filesystem path. Returns binary uint8 data.
 
     Query params:
         path: absolute path to segmentation NIfTI
         volume_id: ID of the parent volume (for dimension validation)
     """
+    auth.require_path_access(getattr(request.state, "claims", {}) or {}, path)
     filepath = _resolve_within_roots(path)
     if not filepath.exists():
         raise HTTPException(status_code=404, detail=f"Segmentation not found: {path}")
@@ -158,7 +161,7 @@ async def load_segmentation_by_path(path: str, volume_id: str):
 
 
 @router.get("/load-segmentation-folder")
-async def load_segmentation_folder(folder: str, volume_id: str):
+async def load_segmentation_folder(folder: str, volume_id: str, request: Request):
     """Merge all .nii.gz files in a folder into a single uint8 multi-label volume.
 
     Each file gets a unique integer label (1..N). Returns binary uint8 data with
@@ -168,6 +171,7 @@ async def load_segmentation_folder(folder: str, volume_id: str):
         folder: absolute path to directory containing per-structure .nii.gz files
         volume_id: ID of the parent volume (for dimension reference)
     """
+    auth.require_path_access(getattr(request.state, "claims", {}) or {}, folder)
     folder_path = _resolve_within_roots(folder)
     if not folder_path.exists() or not folder_path.is_dir():
         raise HTTPException(status_code=404, detail=f"Folder not found: {folder}")
@@ -297,8 +301,9 @@ async def complete_task(request: Request):
 
 
 @router.get("/list-segmentation-folder")
-async def list_segmentation_folder(folder: str):
+async def list_segmentation_folder(folder: str, request: Request):
     """List NIfTI files in a folder for multi-mask task mode."""
+    auth.require_path_access(getattr(request.state, "claims", {}) or {}, folder)
     folder_path = Path(folder).expanduser().resolve()
     if not folder_path.is_dir():
         raise HTTPException(status_code=404, detail=f"Folder not found: {folder}")
@@ -321,10 +326,11 @@ async def save_task_mask(request: Request, volume_id: str, output_path: str):
         volume_id: volume ID (to get affine/dims)
         output_path: absolute filesystem path to write the NIfTI
     """
-    from server.api.volumes import _volume_cache
+    from server.api.volumes import _volume_cache, require_volume_access
 
     if volume_id not in _volume_cache:
         raise HTTPException(status_code=400, detail="Volume not loaded")
+    require_volume_access(request, volume_id)
 
     _, vol_metadata = _volume_cache[volume_id]
     affine = vol_metadata.get("affine", np.eye(4))

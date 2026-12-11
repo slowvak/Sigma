@@ -118,6 +118,8 @@ async def run_model(request: Request):
     # Validate volume exists and load it
     if volume_id not in _path_registry:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
+    from server.api.volumes import require_volume_access
+    require_volume_access(request, volume_id)
 
     _ensure_loaded(volume_id)
     if volume_id not in _volume_cache:
