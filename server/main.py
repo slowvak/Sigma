@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 from server import auth as auth_module
 from fastapi.middleware.cors import CORSMiddleware
 
-from server.api.volumes import router as volumes_router, register_volume
+from server.api.volumes import router as volumes_router, register_volume, require_volume_access
 from server.api.segmentations import router as segmentations_router
 from server.api.ai import router as ai_router, set_models_dir
 from server.api.task import router as task_router
@@ -248,8 +248,21 @@ _cache_path: Path | None = None  # Set in main(), used by label endpoints
 
 
 @app.get("/api/v1/volumes", response_model=list[VolumeMetadata])
-async def list_volumes():
-    return _catalog
+async def list_volumes(request: Request):
+    # A task-scoped handoff token only sees the volume(s) it was minted for —
+    # otherwise the catalog itself names every other patient's study to it.
+    claims = getattr(request.state, "claims", {}) or {}
+    if auth_module.authorized_paths(claims) is None:
+        return _catalog
+
+    def _visible(vol: VolumeMetadata) -> bool:
+        try:
+            require_volume_access(request, vol.id)
+            return True
+        except HTTPException:
+            return False
+
+    return [v for v in _catalog if _visible(v)]
 
 
 @app.post("/api/v1/volumes/rescan")

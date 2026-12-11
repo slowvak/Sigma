@@ -18,6 +18,7 @@ import hmac
 import json
 import os
 import time
+from pathlib import Path
 
 from fastapi import Header, HTTPException
 
@@ -93,6 +94,62 @@ def verify_token(token: str) -> dict:
     return claims
 
 
+def authorized_paths(claims: dict) -> set[Path] | None:
+    """The filesystem paths a handoff token's claims allow, or None for no
+    restriction (a "browse" token, meant to see the whole catalog, or a
+    legacy/disabled-auth caller).
+
+    A "task" token names in its own signed claims exactly which paths its
+    reviewer needs (routes/sigma.js on the ewocs5 side: volume, volume2,
+    mask, masksFolder). Everything the SIGMA API serves — metadata, pixel
+    data, WADO-RS, segmentations — must be checked against this set, or one
+    reviewer's token for one patient can be replayed to pull any other
+    patient's study the server happens to have loaded.
+    """
+    if (claims or {}).get("scope") != "task":
+        return None
+    raw = {claims.get(k) for k in ("volume", "volume2", "mask", "masksFolder") if claims.get(k)}
+    if not raw:
+        return None
+    resolved = set()
+    for p in raw:
+        try:
+            resolved.add(Path(p).expanduser().resolve())
+        except Exception:
+            continue
+    return resolved
+
+
+def _within(root: Path, target: Path) -> bool:
+    """True if target is root itself, or lies under it."""
+    return target == root or root in target.parents
+
+
+def require_path_access(claims: dict, *paths) -> None:
+    """Raise 403 unless every path in `paths` is authorized by `claims`.
+
+    A path is authorized if it is at or under one of the claims' allowed
+    paths (e.g. a specific DICOM instance file under a claimed series
+    folder, or a path equal to a claimed single file). No restriction at
+    all ("browse" scope) passes every path.
+
+    Deliberately one-directional: checking whether a claimed path is under
+    the *requested* path, instead of the other way round, would let a token
+    scoped to one deep file pass by requesting any of its ancestor
+    directories — up to and including "/".
+    """
+    allowed = authorized_paths(claims)
+    if allowed is None:
+        return
+    for raw in paths:
+        try:
+            candidate = Path(raw).expanduser().resolve()
+        except Exception:
+            raise HTTPException(status_code=403, detail="This handoff token is not authorized for this resource")
+        if not any(_within(root, candidate) for root in allowed):
+            raise HTTPException(status_code=403, detail="This handoff token is not authorized for this resource")
+
+
 async def require_token(authorization: str = Header(default="")) -> dict:
     """FastAPI dependency. Applied to every PHI-serving router in main.py."""
     if AUTH_DISABLED:
@@ -145,4 +202,24 @@ if __name__ == "__main__":
     ).rstrip(b"=").decode()
     rejects(".".join(tampered), "tampered payload")
 
-    print("auth.py self-check passed (9 assertions)")
+    # authorized_paths / require_path_access: a task token scopes to its own
+    # paths; a browse token (or no scope) is unrestricted.
+    task_claims = {"scope": "task", "volume": "/data/patientA/series", "mask": "/data/patientA/mask.nii.gz"}
+    require_path_access(task_claims, "/data/patientA/series")  # the claimed dir itself
+    require_path_access(task_claims, "/data/patientA/series/file1.dcm")  # a file inside it
+    require_path_access(task_claims, "/data/patientA/mask.nii.gz")  # the claimed file itself
+
+    def rejects_path(claims, path, why):
+        try:
+            require_path_access(claims, path)
+        except HTTPException:
+            return
+        sys.exit("FAILED to reject path: " + why)
+
+    rejects_path(task_claims, "/data/patientB/series/file1.dcm", "different patient's path")
+    rejects_path(task_claims, "/data/patientA", "an ancestor of the claimed dir is not itself claimed")
+    rejects_path(task_claims, "/", "requesting the root to sweep in every claimed path")
+    require_path_access({"scope": "browse"}, "/data/patientB/anything")  # browse: unrestricted
+    require_path_access({}, "/data/patientB/anything")  # no scope claim: unrestricted
+
+    print("auth.py self-check passed (16 assertions)")

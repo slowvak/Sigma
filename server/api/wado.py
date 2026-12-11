@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pydicom
 from server import atna
+from server import auth
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
@@ -79,6 +80,7 @@ async def retrieve_series(request: Request, study_uid: str, series_uid: str):
     files = _resolve_series_files(study_uid, series_uid)
     if not files:
         raise HTTPException(status_code=404, detail="Series not found")
+    auth.require_path_access(getattr(request.state, "claims", {}) or {}, *files)
 
     # Verify all files exist before streaming (D-10: fail entire request)
     for f in files:
@@ -102,11 +104,12 @@ async def retrieve_series(request: Request, study_uid: str, series_uid: str):
 
 
 @router.get("/studies/{study_uid}/series/{series_uid}/metadata")
-async def retrieve_series_metadata(study_uid: str, series_uid: str):
+async def retrieve_series_metadata(request: Request, study_uid: str, series_uid: str):
     """WADO-RS RetrieveSeriesMetadata: return PS3.18 JSON array."""
     files = _resolve_series_files(study_uid, series_uid)
     if not files:
         raise HTTPException(status_code=404, detail="Series not found")
+    auth.require_path_access(getattr(request.state, "claims", {}) or {}, *files)
 
     metadata_list = []
     for fpath in files:

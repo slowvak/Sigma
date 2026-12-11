@@ -73,12 +73,14 @@ def _save_dicom_seg(volume_id, vol_meta, data_z_y_x: np.ndarray, affine: np.ndar
 
 
 @router.get("/volumes/{volume_id}/segmentations", response_model=list[SegmentationMetadata])
-async def list_segmentations(volume_id: str) -> list[SegmentationMetadata]:
+async def list_segmentations(volume_id: str, request: Request) -> list[SegmentationMetadata]:
     """Return a list of companion segmentations for the given volume."""
     from server.main import _segmentation_catalog
+    from server.api.volumes import require_volume_access
 
     if volume_id not in _segmentation_catalog:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
+    require_volume_access(request, volume_id)
 
     return _segmentation_catalog[volume_id]
 
@@ -91,11 +93,12 @@ async def save_segmentation(volume_id: str, request: Request, filename: str) -> 
     Format is selected automatically -- the client does not choose (per D-01).
     """
     from server.main import _segmentation_catalog, suppress_list
-    from server.api.volumes import _volume_cache, _path_registry, _metadata_registry
+    from server.api.volumes import _volume_cache, _path_registry, _metadata_registry, require_volume_access
 
     vol_meta = _metadata_registry.get(volume_id)
     if not vol_meta:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
+    require_volume_access(request, volume_id)
 
     if volume_id not in _volume_cache:
         raise HTTPException(status_code=400, detail=f"Volume {volume_id} must be loaded before saving segmentation")

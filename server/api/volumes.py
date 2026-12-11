@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
+from server import auth
 from server.catalog.models import VolumeMetadata
 from server.loaders.nifti_loader import load_nifti_volume
 
@@ -30,6 +31,40 @@ def register_volume(vol_id: str, meta: VolumeMetadata, path: str, fmt: str):
     """Register volume metadata without loading pixel data."""
     _metadata_registry[vol_id] = meta
     _path_registry[vol_id] = (path, fmt)
+
+
+def _registered_paths(volume_id: str) -> list[str]:
+    """The on-disk path(s) backing volume_id: one path, or every file of a
+    dicom_series. Strips the known "_resampled_<dims>" and "_registered"
+    suffixes multivolume.py appends to derivative ids, so an authorization
+    check on a derivative still resolves to its source's path — a derivative
+    carries no path of its own, only an entry in _volume_cache.
+    """
+    base_id = volume_id
+    if base_id not in _path_registry:
+        for candidate in _path_registry:
+            if base_id.startswith(candidate + "_resampled_") or base_id.startswith(candidate + "_registered_"):
+                base_id = candidate
+                break
+    if base_id not in _path_registry:
+        return []
+    path, fmt = _path_registry[base_id]
+    if fmt == "dicom_series":
+        try:
+            return json.loads(path)
+        except (ValueError, TypeError):
+            return [path]
+    return [path]
+
+
+def require_volume_access(request: Request, volume_id: str) -> None:
+    """Raise 403 if this request's handoff-token scope (see server/auth.py)
+    does not cover volume_id. A browse-scoped token, or auth disabled, is
+    unrestricted — this only narrows a task-scoped token."""
+    claims = getattr(request.state, "claims", {}) or {}
+    paths = _registered_paths(volume_id)
+    if paths:
+        auth.require_path_access(claims, *paths)
 
 
 def unregister_volume(vol_id: str):
@@ -83,7 +118,7 @@ def _ensure_loaded(volume_id: str):
 
 
 @router.get("/{volume_id}/metadata", response_model=VolumeMetadata)
-async def get_volume_metadata(volume_id: str) -> VolumeMetadata:
+async def get_volume_metadata(volume_id: str, request: Request) -> VolumeMetadata:
     """Return volume metadata including spacing and auto-window values.
 
     If the volume hasn't been fully loaded yet, loads it now to get
@@ -91,6 +126,7 @@ async def get_volume_metadata(volume_id: str) -> VolumeMetadata:
     """
     if volume_id not in _metadata_registry:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
+    require_volume_access(request, volume_id)
 
     # Ensure full load so metadata has accurate window/data_min/max values
     try:
@@ -105,7 +141,7 @@ async def get_volume_metadata(volume_id: str) -> VolumeMetadata:
 
 
 @router.get("/{volume_id}/nifti")
-async def get_volume_as_nifti(volume_id: str) -> Response:
+async def get_volume_as_nifti(volume_id: str, request: Request) -> Response:
     """Return volume as NIfTI file bytes for download.
 
     For NIfTI source volumes, returns the raw file bytes directly.
@@ -113,6 +149,7 @@ async def get_volume_as_nifti(volume_id: str) -> Response:
     """
     if volume_id not in _metadata_registry:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
+    require_volume_access(request, volume_id)
 
     _ensure_loaded(volume_id)
 
@@ -186,6 +223,7 @@ async def save_volume_as_nifti(volume_id: str, path: str, request: Request) -> d
 async def _save_volume_as_nifti_impl(volume_id, path, request, os, tempfile, nib, np):
     if volume_id not in _metadata_registry:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
+    require_volume_access(request, volume_id)
 
     print(f"[save-nifti] step 1: ensuring loaded for {volume_id}")
     _ensure_loaded(volume_id)
@@ -266,7 +304,7 @@ async def _save_volume_as_nifti_impl(volume_id, path, request, os, tempfile, nib
 
 
 @router.get("/{volume_id}/data")
-async def get_volume_data(volume_id: str) -> Response:
+async def get_volume_data(volume_id: str, request: Request) -> Response:
     """Return volume binary data as C-contiguous float32 bytes.
 
     Custom headers provide volume geometry for client-side parsing:
@@ -275,6 +313,7 @@ async def get_volume_data(volume_id: str) -> Response:
     - X-Window-Center: auto-windowing center value
     - X-Window-Width: auto-windowing width value
     """
+    require_volume_access(request, volume_id)
     _ensure_loaded(volume_id)
 
     data, metadata = _volume_cache[volume_id]

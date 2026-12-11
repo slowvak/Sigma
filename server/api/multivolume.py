@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
@@ -12,6 +12,11 @@ router = APIRouter(prefix="/api/v1", tags=["multivolume"])
 def _get_volume_cache():
     from server.api.volumes import _volume_cache, _metadata_registry, _ensure_loaded
     return _volume_cache, _metadata_registry, _ensure_loaded
+
+
+def _check_access(request: Request, volume_id: str) -> None:
+    from server.api.volumes import require_volume_access
+    require_volume_access(request, volume_id)
 
 
 class ResampleRequest(BaseModel):
@@ -25,7 +30,7 @@ class RegistrationRequest(BaseModel):
 
 
 @router.post("/volumes/{volume_id}/resample")
-async def resample_volume(volume_id: str, body: ResampleRequest) -> Response:
+async def resample_volume(volume_id: str, body: ResampleRequest, request: Request) -> Response:
     """Resample a volume to target dimensions using linear interpolation.
 
     target_dims must be [X, Y, Z] (matching the client's dimension convention).
@@ -39,6 +44,7 @@ async def resample_volume(volume_id: str, body: ResampleRequest) -> Response:
 
     if volume_id not in _metadata_registry:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
+    _check_access(request, volume_id)
 
     _ensure_loaded(volume_id)
     data, _ = _volume_cache[volume_id]   # numpy array (Z, Y, X)
@@ -96,7 +102,7 @@ async def resample_volume(volume_id: str, body: ResampleRequest) -> Response:
 
 
 @router.post("/registration")
-async def register_volumes(body: RegistrationRequest) -> Response:
+async def register_volumes(body: RegistrationRequest, request: Request) -> Response:
     """Register source volume onto target using rigid or affine registration.
 
     Uses SimpleITK. Returns the resampled source volume ID and transform parameters.
@@ -118,6 +124,7 @@ async def register_volumes(body: RegistrationRequest) -> Response:
     for vid in (body.source_id, body.target_id):
         if vid not in _metadata_registry:
             raise HTTPException(status_code=404, detail=f"Volume {vid} not found")
+        _check_access(request, vid)
         _ensure_loaded(vid)
 
     source_arr, _ = _volume_cache[body.source_id]
