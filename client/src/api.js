@@ -17,7 +17,10 @@ export async function fetchVolumes() {
 
 export async function fetchVolumeMetadata(volumeId) {
   const response = await fetch(`${API_BASE}/volumes/${volumeId}/metadata`);
-  if (!response.ok) throw new Error(`Failed to fetch metadata: ${response.status}`);
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => ({}))).detail ?? '';
+    throw new Error(`Failed to fetch metadata: ${response.status} ${detail}`);
+  }
   return response.json();
 }
 

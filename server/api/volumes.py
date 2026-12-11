@@ -93,7 +93,14 @@ async def get_volume_metadata(volume_id: str) -> VolumeMetadata:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
 
     # Ensure full load so metadata has accurate window/data_min/max values
-    _ensure_loaded(volume_id)
+    try:
+        _ensure_loaded(volume_id)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Could not load volume {volume_id}: {type(exc).__name__}: {exc}")
     return _metadata_registry[volume_id]
 
 
