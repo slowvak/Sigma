@@ -11,7 +11,8 @@ from pydicom.uid import ExplicitVRLittleEndian
 from server.loaders.dicom_loader import discover_dicom_series, load_dicom_series
 
 
-def _slice(folder: Path, name: str, z: float, b: float | None) -> None:
+def _slice(folder: Path, name: str, z: float, b: float | None = None,
+           itype: list[str] | None = None) -> None:
     ds = pydicom.Dataset()
     ds.SOPInstanceUID = f"1.2.3.{name}"
     ds.SeriesInstanceUID = "1.2.3.99"
@@ -29,6 +30,8 @@ def _slice(folder: Path, name: str, z: float, b: float | None) -> None:
     ds.ImagePositionPatient = [0.0, 0.0, z]
     if b is not None:
         ds.DiffusionBValue = b
+    if itype is not None:
+        ds.ImageType = itype
     ds.PixelData = np.full((8, 8), int(b or 0) + 1, dtype=np.uint16).tobytes()
     ds.file_meta = pydicom.Dataset()
     ds.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
@@ -59,3 +62,24 @@ def test_single_b_value_keeps_plain_name(tmp_path: Path) -> None:
     (only,) = discover_dicom_series(tmp_path)
 
     assert only["name"] == "1.2.3.99"
+
+
+def test_magnitude_and_phase_become_separate_volumes(tmp_path: Path) -> None:
+    for i in range(6):
+        _slice(tmp_path, f"m{i}", 3.0 * i, itype=["ORIGINAL", "PRIMARY", "SW_M_FFE", "SW_M"])
+        _slice(tmp_path, f"p{i}", 3.0 * i, itype=["ORIGINAL", "PRIMARY", "SW_P_FFE", "SW_P"])
+
+    found = sorted(discover_dicom_series(tmp_path), key=lambda s: s["name"])
+
+    assert [s["name"] for s in found] == ["1.2.3.99 (SW_M)", "1.2.3.99 (SW_P)"]
+    assert all(len(s["files"]) == 6 for s in found)
+
+
+def test_mixed_image_types_at_distinct_positions_stay_one_volume(tmp_path: Path) -> None:
+    for i in range(6):
+        kind = "PRIMARY" if i % 2 else "SECONDARY"
+        _slice(tmp_path, f"s{i}", 3.0 * i, itype=["ORIGINAL", kind])
+
+    (only,) = discover_dicom_series(tmp_path)
+
+    assert only["name"] == "1.2.3.99" and len(only["files"]) == 6
