@@ -196,6 +196,33 @@ def orientation_from_iop(iop: list[float], pixel_spacing: list[float], z_spacing
     return ["Sagittal", "Coronal", "Axial"][zooms.index(max_z)]
 
 
+def _split_by_image_type(info: dict) -> list[dict]:
+    """Split a series whose images repeat each slice position with a different ImageType.
+
+    Magnitude and phase (SWI), for example, share one SeriesInstanceUID and positions.
+    Only splits when each ImageType then has unique positions, so a series that merely
+    mixes ImageTypes at different positions stays one volume.
+    """
+    items = info.get("_items", [])
+    if len(items) != len(info["files"]) or len({p for _, _, p in items}) == len(items):
+        return [info]  # a multiframe file is mixed in, or no position repeats
+    groups: dict[tuple, list] = {}
+    for it in items:
+        groups.setdefault(it[1], []).append(it)
+    if len(groups) < 2 or any(len({p for _, _, p in g}) != len(g) for g in groups.values()):
+        return [info]
+    types = list(groups)
+    differing = [i for i in range(min(len(t) for t in types)) if len({t[i] for t in types}) > 1]
+    if not differing:
+        return [info]
+    i = min(differing, key=lambda i: max(len(t[i]) for t in types))  # shortest label
+    return [
+        {**info, "files": [f for f, _, _ in g], "positions": [list(p) for _, _, p in g],
+         "_items": g, "type_label": t[i]}
+        for t, g in groups.items()
+    ]
+
+
 def discover_dicom_series(root: Path) -> list[dict]:
     """Scan a directory tree for DICOM files and group by SeriesInstanceUID.
 
@@ -300,15 +327,28 @@ def discover_dicom_series(root: Path) -> list[dict]:
             pos = getattr(ds, "ImagePositionPatient", None)
             if pos is not None:
                 series_map[key]["positions"].append([float(v) for v in pos])
+                series_map[key].setdefault("_items", []).append((
+                    str(f), tuple(str(v) for v in getattr(ds, "ImageType", [])),
+                    tuple(round(float(v), 3) for v in pos)))
         series_map[key]["files"].append(str(f))
 
-    # Name the per-b-value volumes of a split series; a lone b-value keeps its plain name.
-    n_b = {}
+    # Magnitude/phase etc.: one volume per ImageType where positions repeat.
+    for k, info in list(series_map.items()):
+        parts = _split_by_image_type(info)
+        if len(parts) > 1:
+            del series_map[k]
+            for part in parts:
+                series_map[f"{k}|t{part['type_label']}"] = part
+
+    # Name the split volumes; a lone b-value keeps its plain name.
+    b_values: dict[str, set] = {}
     for info in series_map.values():
-        n_b[info["series_uid"]] = n_b.get(info["series_uid"], 0) + 1
+        b_values.setdefault(info["series_uid"], set()).add(info["b_value"])
     for info in series_map.values():
-        if info["b_value"] is not None and n_b[info["series_uid"]] > 1:
+        if info["b_value"] is not None and len(b_values[info["series_uid"]]) > 1:
             info["name"] = f"{info['name']} (b={info['b_value']:g})"
+        if info.get("type_label"):
+            info["name"] = f"{info['name']} ({info['type_label']})"
 
     # Convert to list, compute dimensions, filter small series
     result = []
@@ -340,6 +380,7 @@ def discover_dicom_series(root: Path) -> list[dict]:
         elif info.get("thickness"):
             z_spacing = float(info["thickness"])
 
+        info.pop("_items", None)
         info["dimensions"] = [cols, rows, n_slices]
         pixel_spacing = info["voxel_spacing"]  # still [ps0, ps1] at this point
         info["voxel_spacing"] = pixel_spacing + [z_spacing]
