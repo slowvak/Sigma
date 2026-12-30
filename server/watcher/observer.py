@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -21,7 +22,9 @@ from server.watcher.debouncer import DICOMDebouncer
 if TYPE_CHECKING:
     from watchdog.events import FileSystemEvent
 
-_SEG_PATTERN = re.compile(r'_seg(mentation)?\.(nii\.gz|nii)$')
+logger = logging.getLogger(__name__)
+
+_SEG_PATTERN =re.compile(r'_seg(mentation)?\.(nii\.gz|nii)$')
 _NIFTI_SUFFIXES = {'.nii', '.nii.gz'}
 _DICOM_SUFFIXES = {'.dcm', '.ima'}
 
@@ -62,6 +65,14 @@ class VolumeEventHandler(FileSystemEventHandler):
             self._loop.call_soon_threadsafe(
                 self._queue.put_nowait, ("created", event.src_path)
             )
+
+    def on_moved(self, event: FileSystemEvent) -> None:
+        # Files written under a temp name and renamed into place arrive only here.
+        if event.is_directory:
+            return
+        for kind, path in (("deleted", event.src_path), ("created", event.dest_path)):
+            if _is_nifti(path) or _is_dicom(path):
+                self._loop.call_soon_threadsafe(self._queue.put_nowait, (kind, path))
 
     def on_deleted(self, event: FileSystemEvent) -> None:
         if event.is_directory:
@@ -185,22 +196,29 @@ async def process_events(queue: asyncio.Queue, debouncer: DICOMDebouncer) -> Non
     """Consume filesystem events from the queue and process them."""
     while True:
         event_type, path = await queue.get()
+        try:
+            await _process_event(event_type, path, debouncer)
+        except Exception:
+            # One bad file must not end watching for every later one.
+            logger.exception("Watcher: failed to handle %s %s", event_type, path)
 
-        if event_type == "created":
-            # Check suppress list to ignore self-written files (e.g., DICOM-SEG from save endpoint)
-            from server.main import suppress_list
-            if suppress_list.should_suppress(path):
-                continue
 
-            if _is_nifti(path):
-                # Brief delay for partial write guard
-                await asyncio.sleep(0.5)
-                await _register_new_nifti(path)
-            elif _is_dicom(path):
-                await debouncer.file_added(path, _register_dicom_directory)
+async def _process_event(event_type: str, path: str, debouncer: DICOMDebouncer) -> None:
+    if event_type == "created":
+        # Check suppress list to ignore self-written files (e.g., DICOM-SEG from save endpoint)
+        from server.main import suppress_list
+        if suppress_list.should_suppress(path):
+            return
 
-        elif event_type == "deleted":
-            await _handle_deletion(path)
+        if _is_nifti(path):
+            # Brief delay for partial write guard
+            await asyncio.sleep(0.5)
+            await _register_new_nifti(path)
+        elif _is_dicom(path):
+            await debouncer.file_added(path, _register_dicom_directory)
+
+    elif event_type == "deleted":
+        await _handle_deletion(path)
 
 
 async def start_watcher(

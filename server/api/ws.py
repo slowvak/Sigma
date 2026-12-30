@@ -31,13 +31,14 @@ class ConnectionManager:
         """
         payload = json.dumps(message)
         dead: list[WebSocket] = []
-        for conn in self.active_connections:
+        # A copy, and disconnect(): clients can leave while a send is awaited.
+        for conn in list(self.active_connections):
             try:
                 await conn.send_text(payload)
             except Exception:
                 dead.append(conn)
         for conn in dead:
-            self.active_connections.remove(conn)
+            self.disconnect(conn)
 
 
 # Module-level singleton

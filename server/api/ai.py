@@ -143,6 +143,11 @@ async def run_model(request: Request):
     if not model_cfg:
         raise HTTPException(status_code=404, detail=f"Model {model_id} not found in config or SigmaServer")
 
+    # Results hold whole masks: keep the last few finished jobs only.
+    finished = [k for k, j in _jobs.items() if j["status"] in ("completed", "failed")]
+    for old in finished[:-5]:
+        del _jobs[old]
+
     # Create job
     job_id = str(uuid.uuid4())[:8]
     _jobs[job_id] = {
@@ -183,8 +188,9 @@ async def _run_inference(job_id: str):
         return
 
     try:
-        from server.api.volumes import _volume_cache
+        from server.api.volumes import _volume_cache, _ensure_loaded
 
+        _ensure_loaded(volume_id)  # may have been evicted since the job was queued
         data, metadata = _volume_cache[volume_id]
         affine = metadata.get("affine", np.eye(4))
         dims = metadata["dimensions"]  # [X, Y, Z]

@@ -50,7 +50,13 @@ async def _background_scan_and_watch(app_instance: FastAPI):
     scan_paths = getattr(app_instance.state, '_scan_paths', [])
     if scan_paths:
         loop = asyncio.get_running_loop()
-        await loop.run_in_executor(None, _perform_scan, scan_paths)
+        try:
+            await loop.run_in_executor(None, _perform_scan, scan_paths)
+        except Exception:
+            # Nothing awaits this task: log it, or the watcher silently never starts.
+            import logging
+            logging.getLogger(__name__).exception("Initial volume scan failed; watcher not started")
+            raise
         print(f"\n{len(_catalog)} volume(s) ready.")
 
     paths_to_watch = getattr(app_instance.state, '_watch_paths', [])

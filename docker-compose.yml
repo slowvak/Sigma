@@ -20,7 +20,9 @@ services:
     volumes:
       # Mount model weights from the host. Each model lives at:
       #   ../SigmaServer/models/<model-id>/<weights-file>
-      - ../SigmaServer/models:/app/models:ro,z
+      # Writable, with the registry, so models uploaded through the API persist.
+      - ../SigmaServer/models:/app/models:z
+      - ../SigmaServer/models_registry.json:/app/models_registry.json:z
     # Also on ewocs5's network: the loopback-only publish above is unreachable
     # from other containers (a container-to-host connection arrives on the
     # bridge interface, not lo, so a 127.0.0.1-only bind refuses it — true even
@@ -75,6 +77,8 @@ services:
       # emitted nothing: atna.py is off unless ATNA_ENABLED=true, and its
       # fallback target, TCP 5052, is no longer open. TLS 5051 with full
       # verification — atna-core's certificate names host.containers.internal.
+      # Memory limit for loaded volumes; size it to the machine.
+      SIGMA_VOLUME_CACHE_MB: ${SIGMA_VOLUME_CACHE_MB:-4096}
       ATNA_ENABLED: ${ATNA_ENABLED:-true}
       ATNA_ARR_HOST: ${ATNA_ARR_HOST:-host.containers.internal}
       ATNA_ARR_PORT: ${ATNA_ARR_PORT:-5051}

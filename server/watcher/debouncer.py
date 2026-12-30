@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from pathlib import Path
 from typing import Callable
 
@@ -38,7 +39,11 @@ class DICOMDebouncer:
         """Wait for the quiet window, then invoke the callback."""
         await asyncio.sleep(self._delay)
         self._pending.pop(dir_path, None)
-        await callback(dir_path)
+        try:
+            await callback(dir_path)
+        except Exception:
+            # Nothing awaits this task, so an unlogged error would vanish.
+            logging.getLogger(__name__).exception("Watcher: failed to scan %s", dir_path)
 
     def cancel_all(self) -> None:
         """Cancel all pending debounce tasks (for shutdown)."""

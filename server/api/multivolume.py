@@ -121,14 +121,15 @@ async def register_volumes(body: RegistrationRequest, request: Request) -> Respo
 
     _volume_cache, _metadata_registry, _ensure_loaded = _get_volume_cache()
 
+    arrays = []
     for vid in (body.source_id, body.target_id):
         if vid not in _metadata_registry:
             raise HTTPException(status_code=404, detail=f"Volume {vid} not found")
         _check_access(request, vid)
         _ensure_loaded(vid)
-
-    source_arr, _ = _volume_cache[body.source_id]
-    target_arr, _ = _volume_cache[body.target_id]
+        # Take it now: loading the second volume may evict the first.
+        arrays.append(_volume_cache[vid][0])
+    source_arr, target_arr = arrays
 
     source_meta = _metadata_registry[body.source_id]
     target_meta = _metadata_registry[body.target_id]

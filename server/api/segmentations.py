@@ -94,12 +94,16 @@ async def save_segmentation(volume_id: str, request: Request, filename: str) -> 
     """
     from server.main import _segmentation_catalog, suppress_list
     from server.api.volumes import _volume_cache, _path_registry, _metadata_registry, require_volume_access
+    from server.api.volumes import _ensure_loaded
 
     vol_meta = _metadata_registry.get(volume_id)
     if not vol_meta:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
     require_volume_access(request, volume_id)
 
+    if volume_id in _path_registry:
+        _ensure_loaded(volume_id)  # reload if evicted
+        vol_meta = _metadata_registry[volume_id]  # loading refines the geometry
     if volume_id not in _volume_cache:
         raise HTTPException(status_code=400, detail=f"Volume {volume_id} must be loaded before saving segmentation")
 
@@ -177,6 +181,8 @@ async def get_segmentation_data(seg_id: str) -> Response:
 
         try:
             data, metadata = load_nifti_segmentation(seg_meta.path)
+            while len(_seg_data_cache) >= 8:  # reloadable from disk
+                del _seg_data_cache[next(iter(_seg_data_cache))]
             _seg_data_cache[seg_id] = (data, metadata)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to load segmentation: {e}")

@@ -268,11 +268,10 @@ async def complete_task(request: Request):
 
     # Save mask if output path specified and seg data available
     if output_mask_path and volume_id:
-        from server.api.volumes import _volume_cache
+        from server.api.volumes import _volume_cache, _path_registry
 
-        if volume_id in _volume_cache:
-            _, vol_metadata = _volume_cache[volume_id]
-            affine = vol_metadata.get("affine", np.eye(4))
+        # A volume with a path counts as loaded even if the cache has evicted it.
+        if volume_id in _volume_cache or volume_id in _path_registry:
             result_payload["mask_path"] = output_mask_path
         else:
             result_payload["mask_path"] = None
@@ -326,11 +325,12 @@ async def save_task_mask(request: Request, volume_id: str, output_path: str):
         volume_id: volume ID (to get affine/dims)
         output_path: absolute filesystem path to write the NIfTI
     """
-    from server.api.volumes import _volume_cache, require_volume_access
+    from server.api.volumes import _volume_cache, _path_registry, _ensure_loaded, require_volume_access
 
-    if volume_id not in _volume_cache:
+    if volume_id not in _volume_cache and volume_id not in _path_registry:
         raise HTTPException(status_code=400, detail="Volume not loaded")
     require_volume_access(request, volume_id)
+    _ensure_loaded(volume_id)  # reload if evicted
 
     _, vol_metadata = _volume_cache[volume_id]
     affine = vol_metadata.get("affine", np.eye(4))

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -18,6 +19,9 @@ router = APIRouter(prefix="/api/v1/volumes", tags=["volumes"])
 # In-memory volume cache: volume_id -> (data_array, loader_metadata)
 # Populated lazily when a volume is first opened.
 _volume_cache: dict[str, tuple] = {}
+
+# Pixel data kept in memory, oldest use dropped first. Size it to the machine.
+_CACHE_LIMIT_BYTES = int(os.environ.get("SIGMA_VOLUME_CACHE_MB", "4096")) * 1024 * 1024
 
 # Metadata-only registry: volume_id -> VolumeMetadata
 # Populated at startup from cache or full scan. No pixel data needed.
@@ -72,11 +76,27 @@ def unregister_volume(vol_id: str):
     _metadata_registry.pop(vol_id, None)
     _path_registry.pop(vol_id, None)
     _volume_cache.pop(vol_id, None)
+    from server.api.ai import _seg_upload_cache  # here: ai imports this module
+    _seg_upload_cache.pop(vol_id, None)
+
+
+def _evict(keep: str):
+    """Drop least recently used volumes until the cache fits the limit.
+
+    Only volumes with a path can be reloaded; resampled ones exist only here.
+    """
+    total = sum(data.nbytes for data, _ in _volume_cache.values())
+    for vol_id in list(_volume_cache):
+        if total <= _CACHE_LIMIT_BYTES:
+            break
+        if vol_id != keep and vol_id in _path_registry:
+            total -= _volume_cache.pop(vol_id)[0].nbytes
 
 
 def _ensure_loaded(volume_id: str):
     """Load volume pixel data into cache if not already present."""
     if volume_id in _volume_cache:
+        _volume_cache[volume_id] = _volume_cache.pop(volume_id)  # now most recent
         return
     if volume_id not in _path_registry:
         raise HTTPException(status_code=404, detail=f"Volume {volume_id} not found")
@@ -115,6 +135,7 @@ def _ensure_loaded(volume_id: str):
     })
     _metadata_registry[volume_id] = updated
     _volume_cache[volume_id] = (data, metadata)
+    _evict(volume_id)
 
 
 @router.get("/{volume_id}/metadata", response_model=VolumeMetadata)
@@ -371,4 +392,5 @@ def load_and_cache_volume(
     _volume_cache[volume_id] = (data, metadata)
     _metadata_registry[volume_id] = vol_meta
     _path_registry[volume_id] = (path, format)
+    _evict(volume_id)
     return vol_meta
